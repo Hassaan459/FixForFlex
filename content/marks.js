@@ -27,25 +27,23 @@
   }
 
   // Works out one category table and corrects its Total row in place.
+  // Also keeps every row (marks, out of, weight) so the what-if can recalculate the section later.
   function fixCategory(table) {
     const col = columnMap(table);
     if (col.obtained == null || col.total == null || col.weight == null) return null;
-    const r = { weight: 0, earned: 0, classEarned: 0, classWeight: 0, gradedWeight: 0, rawObt: 0, rawOut: 0, rawClass: 0, rawClassOut: 0 };
+    const r = { weight: 0, earned: 0, classEarned: 0, classWeight: 0, gradedWeight: 0, rawObt: 0, rawOut: 0, rawClass: 0, rawClassOut: 0, rows: [], table };
 
     table.querySelectorAll("tr.calculationrow").forEach((tr) => {
       const cells = tr.children;
       const w = num(txt(cells[col.weight]));
-      let o = num(txt(cells[col.obtained]));
+      const o = num(txt(cells[col.obtained]));
       const t = num(txt(cells[col.total]));
       const a = col.avg != null ? num(txt(cells[col.avg])) : NaN;
       if (Number.isFinite(w)) r.weight += w;
       if (!(Number.isFinite(t) && t > 0)) return;
-      // "-" with a class average = assessment held, no marks for you (absent): counts as 0.
-      if (!Number.isFinite(o) && Number.isFinite(a)) {
-        o = 0;
-        const c = cells[col.obtained];
-        if (c && !c.querySelector(".mw-absent")) c.innerHTML = '<span class="mw-absent">Absent</span>';
-      }
+      // "-" stays exactly as FLEX shows it. If the class has an average it was held (we may count it as 0
+      // below, only if that's what makes FLEX's own total add up).
+      r.rows.push({ cell: cells[col.obtained], o, t, w: Number.isFinite(w) ? w : 0, held: !Number.isFinite(o) && Number.isFinite(a) });
       if (!Number.isFinite(o)) return; // not graded yet
       r.rawObt += o; r.rawOut += t;
       if (Number.isFinite(a)) { r.rawClass += a; r.rawClassOut += t; }
@@ -82,11 +80,70 @@
       r.fromFlex = true;
       foot.classList.add("mw-total-row");
     }
+    setupWhatIf(r);
     const coll = table.closest(".collapse");
     const btn = coll && document.querySelector(`[data-target="#${CSS.escape(coll.id)}"]`);
     tidyTable(table, btn ? txt(btn) : "");
     return r;
   }
+
+  // ---- What-if ----
+  // A section's score from its rows. `vals` holds what-if marks typed in (row -> number, or NaN = cleared).
+  // `cap` is set for "best of N" sections: only the best rows, up to that much weight, count.
+  function model(r, vals) {
+    let earned = 0, weight = 0, obt = 0, out = 0;
+    const items = [];
+    r.rows.forEach((row) => {
+      let v = vals && vals.has(row) ? vals.get(row) : row.o;
+      if (!Number.isFinite(v) && row.held && r.heldCounts && !(vals && vals.has(row))) v = 0;
+      if (!Number.isFinite(v)) return;
+      obt += v; out += row.t;
+      items.push({ s: v / row.t, w: row.w });
+    });
+    const W = items.reduce((a, x) => a + x.w, 0);
+    if (r.cap != null && W > r.cap + 1e-6) {
+      items.sort((a, b) => b.s - a.s);
+      let left = r.cap;
+      for (const x of items) { const take = Math.min(x.w, left); earned += x.s * take; left -= take; if (left <= 1e-9) break; }
+      weight = r.cap;
+    } else {
+      items.forEach((x) => { earned += x.s * x.w; });
+      weight = W;
+    }
+    return { earned, weight, obt, out };
+  }
+
+  // Works out how FLEX added this section up, so with nothing typed in the what-if equals FLEX exactly.
+  function setupWhatIf(r) {
+    const graded = r.rows.filter((x) => Number.isFinite(x.o));
+    const gradedW = graded.reduce((a, x) => a + x.w, 0);
+    const heldW = r.rows.filter((x) => x.held).reduce((a, x) => a + x.w, 0);
+    r.heldCounts = false; r.cap = null;
+    if (r.fromFlex && r.gradedWeight) {
+      // A held "-" counts as 0 only if that's what makes FLEX's weight add up.
+      r.heldCounts = heldW > 0 && Math.abs(gradedW + heldW - r.weight) < Math.abs(gradedW - r.weight);
+      const baseW = gradedW + (r.heldCounts ? heldW : 0);
+      const minW = Math.min(...r.rows.filter((x) => x.w > 0).map((x) => x.w));
+      // "Best of N": the rows carry clearly more weight than FLEX's total (at least one whole row dropped).
+      // A small gap is just FLEX rounding weightages down, not dropped rows.
+      if (Number.isFinite(minW) && baseW - r.weight >= minW * 0.9) r.cap = r.weight;
+    }
+    r.base = model(r, null);
+    r.vals = new Map();
+  }
+
+  // The section's what-if score, anchored to FLEX's own total: FLEX's number plus what the edits change.
+  function whatIf(r) {
+    const m = model(r, r.vals);
+    if (r.unweighted) return { obt: m.obt, out: m.out, raw: true };
+    if (r.fromFlex) return { earned: r.earned + (m.earned - r.base.earned), weight: r.gradedWeight + (m.weight - r.base.weight) };
+    return { earned: m.earned, weight: m.weight };
+  }
+
+  // FAST's absolute grading scale (percent of total marks).
+  const GRADES = [[90, "A+"], [86, "A"], [82, "A-"], [78, "B+"], [74, "B"], [70, "B-"], [66, "C+"], [62, "C"], [58, "C-"], [54, "D+"], [50, "D"], [0, "F"]];
+  const gradeFor = (pct) => GRADES.find(([min]) => pct >= min - 1e-9)[1];
+  const nextGrade = (pct) => { const up = GRADES.filter(([min]) => min > pct + 1e-9); return up.length ? up[up.length - 1] : null; };
 
   const SHORT = [
     [/#\s*$/, "Item"], [/^weight/i, "Weight"], [/^obtain/i, "Obtained"], [/^total marks/i, "Out of"],
@@ -139,6 +196,119 @@
     const sum = btn.querySelector(".mw-sum");
     if (!sum || sum.querySelector(".mw-pct")) return;
     sum.insertAdjacentHTML("beforeend", `<span class="mw-pct${pct < 50 ? " mw-pct-low" : ""}">${pct}%</span>`);
+  }
+
+  // The what-if bar under the grand total: your absolute grade so far, and a what-if mode where every
+  // Obtained mark (graded or not) can be typed over, with the totals and grade recalculated live.
+  function buildWhatIf(stats, cats, raw) {
+    const usable = cats.filter((r) => r.rows.length);
+    if (!usable.length) return;
+    const bar = document.createElement("div");
+    bar.className = "mw-wi";
+    bar.innerHTML = `
+      <div class="mw-wi-line">
+        <span class="mw-wi-k">Absolute grade</span>
+        <span class="mw-wi-main"></span>
+        <span class="mw-wi-note"></span>
+        <button type="button" class="mw-wi-btn" aria-pressed="false">What-if</button>
+      </div>
+      <div class="mw-wi-tools mw-hide">
+        <span class="mw-wi-help">Open a section and type any mark into its Obtained column, including ones not out yet. Grades use FAST's absolute scale.</span>
+        <button type="button" class="mw-wi-reset">Reset</button>
+      </div>`;
+    stats.after(bar);
+    const $ = (sel) => bar.querySelector(sel);
+    let on = false;
+
+    const headerSum = (r) => r.table.closest(".card")?.querySelector(".card-header .mw-sum");
+
+    const update = () => {
+      let earned = 0, weight = 0, obt = 0, out = 0, changed = false;
+      usable.forEach((r) => {
+        const w = whatIf(r);
+        const edited = on && r.vals.size > 0;
+        changed = changed || edited;
+        const sum = headerSum(r);
+        if (sum) {
+          if (sum._mwOrig == null) sum._mwOrig = sum.innerHTML;
+          if (!edited) { sum.innerHTML = sum._mwOrig; sum.classList.remove("mw-wi-changed"); }
+          else {
+            const pct = w.raw ? (w.out ? (w.obt / w.out) * 100 : NaN) : (w.weight ? (w.earned / w.weight) * 100 : NaN);
+            sum.innerHTML = (w.raw
+              ? `<b>${+w.obt.toFixed(2)}</b><span class="mw-of"> / ${+w.out.toFixed(2)} marks</span>`
+              : `<b>${fmt(w.earned)}</b><span class="mw-of"> / ${fmt(w.weight)}</span>`) +
+              (Number.isFinite(pct) ? `<span class="mw-pct${pct < 50 ? " mw-pct-low" : ""}">${Math.round(pct)}%</span>` : "");
+            sum.classList.add("mw-wi-changed");
+          }
+        }
+        if (w.raw) { obt += w.obt; out += w.out; } else { earned += w.earned; weight += w.weight; }
+      });
+      // Courses still on raw marks have no weightages, so there's no grade to give, just the marks.
+      if (raw) {
+        $(".mw-wi-k").textContent = on ? "What-if marks" : "Your marks";
+        $(".mw-wi-main").innerHTML = out ? `<b>${+obt.toFixed(2)}</b><span class="mw-of"> / ${+out.toFixed(2)} \u00b7 ${((obt / out) * 100).toFixed(1)}%</span>` : "–";
+        $(".mw-wi-note").textContent = "No grade until weightages are set";
+        return;
+      }
+      const pct = weight ? (earned / weight) * 100 : NaN;
+      $(".mw-wi-k").textContent = on ? "What-if grade" : "Absolute grade";
+      bar.classList.toggle("mw-wi-active", changed);
+      if (!Number.isFinite(pct)) { $(".mw-wi-main").innerHTML = "<b>–</b>"; $(".mw-wi-note").textContent = "No marks yet"; return; }
+      const g = gradeFor(pct), nx = nextGrade(pct);
+      $(".mw-wi-main").innerHTML = `<b class="mw-wi-grade">${g}</b><span class="mw-wi-pct">${pct.toFixed(1)}%</span>`;
+      const parts = [];
+      if (changed) parts.push(`${fmt(earned)} / ${fmt(weight)}`);
+      else if (weight < 99.5) parts.push(`on the ${fmt(weight)} marks graded so far`);
+      if (nx) parts.push(`${nx[1]} from ${nx[0]}%`);
+      $(".mw-wi-note").textContent = parts.join(" \u00b7 ");
+    };
+
+    const setInputs = (show) => {
+      usable.forEach((r) => r.rows.forEach((row) => {
+        const c = row.cell;
+        if (!c) return;
+        if (show) {
+          if (c._mwOrig == null) c._mwOrig = c.innerHTML;
+          const inp = document.createElement("input");
+          inp.type = "number"; inp.step = "any"; inp.min = "0";
+          inp.className = "mw-wi-input";
+          inp.placeholder = txt(c) || "-";
+          inp.setAttribute("aria-label", `What-if mark out of ${+row.t.toFixed(2)}`);
+          inp.title = `Out of ${+row.t.toFixed(2)}`;
+          if (r.vals.has(row)) inp.value = Number.isFinite(r.vals.get(row)) ? r.vals.get(row) : "";
+          else if (Number.isFinite(row.o)) inp.value = row.o;
+          inp.addEventListener("input", () => {
+            const v = inp.value.trim() === "" ? NaN : num(inp.value);
+            // Back to the real mark (or back to "-") means no edit for this row.
+            if (Number.isFinite(row.o) ? v === row.o : !Number.isFinite(v)) r.vals.delete(row);
+            else r.vals.set(row, Number.isFinite(v) ? Math.max(0, v) : NaN);
+            inp.classList.toggle("mw-wi-edited", r.vals.has(row));
+            inp.classList.toggle("mw-wi-over", Number.isFinite(v) && v > row.t);
+            update();
+          });
+          inp.classList.toggle("mw-wi-edited", r.vals.has(row));
+          c.textContent = "";
+          c.appendChild(inp);
+        } else if (c._mwOrig != null) {
+          c.innerHTML = c._mwOrig;
+        }
+      }));
+    };
+
+    $(".mw-wi-btn").addEventListener("click", () => {
+      on = !on;
+      $(".mw-wi-btn").setAttribute("aria-pressed", String(on));
+      $(".mw-wi-btn").textContent = on ? "Done" : "What-if";
+      $(".mw-wi-tools").classList.toggle("mw-hide", !on);
+      setInputs(on);
+      update();
+    });
+    $(".mw-wi-reset").addEventListener("click", () => {
+      usable.forEach((r) => r.vals.clear());
+      setInputs(true);
+      update();
+    });
+    update();
   }
 
   async function fetchOfficial(courseId) {
@@ -205,6 +375,7 @@
     let weight = 0, earned = 0, classEarned = 0, classWeight = 0, gradedWeight = 0;
     let rawObt = 0, rawOut = 0, rawClass = 0, rawClassOut = 0;
     let grandTable = null;
+    const cats = [];
 
     tables.forEach((table) => {
       const collapse = table.closest(".collapse");
@@ -212,6 +383,7 @@
       const r = fixCategory(table);
       if (!r) return;
       addSummary(table, r);
+      cats.push(r);
       weight += r.weight; earned += r.earned; gradedWeight += r.gradedWeight;
       classEarned += r.classEarned; classWeight += r.classWeight;
       rawObt += r.rawObt; rawOut += r.rawOut; rawClass += r.rawClass; rawClassOut += r.rawClassOut;
@@ -260,6 +432,7 @@
       <div class="mw-stat mw-minmax"><div class="mw-k">Class min / max</div><div class="mw-v"><span class="mw-c-min">–</span> / <span class="mw-c-max">–</span></div><div class="mw-n">&nbsp;</div></div>
       <div class="mw-stat"><div class="mw-k">Total weightage</div><div class="mw-v">${fmt(weight)}</div><div class="mw-n">&nbsp;</div></div>`;
     grandTable.parentElement.insertBefore(stats, grandTable);
+    try { buildWhatIf(stats, cats, raw); } catch (e) { console.warn("[Marks Watcher] what-if", e); }
     const diffEl = stats.querySelector(".mw-avg .mw-n");
     const showDiff = (avg) => {
       if (raw || !Number.isFinite(avg) || !gradedWeight) return;
