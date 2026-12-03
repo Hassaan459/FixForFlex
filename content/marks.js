@@ -447,8 +447,8 @@
       const f = (v) => (raw ? String(n2(v)) : fmt(v));
       const was = raw ? `${f(rawObt)} / ${f(rawOut)}` : gradedWeight ? `${fmt(earned)} / ${fmt(gradedWeight)}` : "no marks";
       if (t.plan) {
-        const p = t.plan, off = Math.abs(p.totalW - 100) > 0.05;
-        const note = p.blanks ? `fill in every box to see your grade` : off ? `weightages add up to ${n2(p.totalW)}, not 100` : `Current: ${was}`;
+        const p = t.plan;
+        const note = p.blanks ? `fill in every box to see your grade` : `Current: ${was}`;
         main.innerHTML = `<div class="mw-k">Expected total</div>
           <div class="mw-v mw-v-plan">${f(t.obt)}<span class="mw-of"> / ${n2(t.out)}</span>${p.grade ? `<span class="mw-grade" title="FAST absolute scale">${p.grade}</span>` : ""}</div>
           <div class="mw-n">${Number.isFinite(p.pct) ? p.pct.toFixed(1) + "% \u00b7 " : ""}${note}</div>`;
