@@ -223,8 +223,9 @@
       update();
     });
     // Esc cancels the what-if: edits are cleared and the real totals come back.
-    document.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape" || !on || (pane && !pane.offsetParent)) return;
+    window.addEventListener("keydown", (e) => {
+      if ((e.key !== "Escape" && e.key !== "Esc") || !on) return;
+      if (pane && !pane.getClientRects().length) return; // another course's tab is the one showing
       items.forEach((x) => { x.val = null; x.r.table.closest(".card")?.querySelector(".mw-wi-cat")?.remove(); });
       if (document.activeElement && bar.parentElement.closest(".tab-pane")?.contains(document.activeElement)) document.activeElement.blur();
       btn.click();
