@@ -9,8 +9,11 @@ html.mw-theme .m-portlet .m-section__content .table td { text-align: left !impor
 html.mw-theme .m-portlet .m-section__content .table th:first-child,
 html.mw-theme .m-portlet .m-section__content .table td:first-child { width: 56px; text-align: center !important; color: var(--ink-3) !important; }
 html.mw-theme .m-portlet .m-section__content .table td:nth-child(2) { font-family: var(--mono) !important; font-size: 13px; white-space: nowrap; color: var(--ink-2) !important; }
-html.mw-theme .ff-rq-num { text-align: center !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
-html.mw-theme .ff-rq-check { width: 44px; text-align: center !important; }
+html.mw-theme .m-portlet .m-section__content .table .ff-rq-num { text-align: center !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
+html.mw-theme .m-portlet .m-section__content .table .ff-rq-check { width: 44px; text-align: center !important; }
+html.mw-theme .m-portlet .m-section__content .table .ff-rq-check input[type="checkbox"] { vertical-align: middle; margin: 0; }
+/* A button right under the table (Submit Request) gets a little room instead of touching it */
+html.mw-theme .m-portlet .m-section__content .table + .btn, html.mw-theme .m-portlet .m-section__content .table + div > .btn:first-child { margin-top: 16px !important; }
 html.mw-theme .m-portlet .m-section__content .table input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
 
 /* Status: plain quiet text. Red only where it really is a problem (Rejected). */
@@ -27,7 +30,8 @@ html.mw-theme .m-content .btn.btn-primary, html.mw-theme .modal .btn, html.mw-th
   border: 1px solid var(--rule-2) !important; border-radius: 0 !important; background: var(--paper) !important;
   color: var(--ink) !important; font: 600 13px/1 var(--sans) !important; box-shadow: none !important; text-decoration: none !important;
 }
-html.mw-theme .m-content .btn.btn-primary:hover, html.mw-theme .modal .btn:hover, html.mw-theme .modal input[type="button"]:hover { border-color: var(--ink-2) !important; }
+html.mw-theme .m-content .btn.btn-primary:hover, html.mw-theme .modal .btn:hover, html.mw-theme .modal input[type="button"]:hover { border-color: var(--ink-2) !important; filter: none; }
+html.mw-theme .m-content .btn.btn-primary[data-target="#RemarksDetail"]:hover, html.mw-theme .modal .modal-footer input[type="button"][value^="Submit"]:hover { filter: brightness(1.06); }
 /* The one action per page gets the accent */
 html.mw-theme .m-content .btn.btn-primary[data-target="#RemarksDetail"], html.mw-theme .modal .modal-footer input[type="button"][value^="Submit"] {
   background: var(--accent) !important; border-color: var(--accent) !important; color: #111 !important;

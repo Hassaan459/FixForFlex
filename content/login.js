@@ -40,6 +40,12 @@
   const KEY = "mwRememberRoll";
   const PASS_KEY = "mwRememberPass"; // kept only while Remember me is ticked, to sign in again
 
+  // FLEX's "Forget Password ?" / "Forgotten Password ?": the usual wording, without the stray space. Only the text changes.
+  const forgot = document.getElementById("m_login_forget_password");
+  if (forgot && /forget password/i.test(forgot.textContent)) forgot.textContent = "Forgot password?";
+  const forgotHead = document.querySelector(".m-login__forget-password .m-login__title");
+  if (forgotHead && /forgotten password/i.test(forgotHead.textContent)) forgotHead.textContent = "Forgot password?";
+
   // Lets Chrome's password manager recognise the form.
   if (user) user.setAttribute("autocomplete", "username");
   if (pass) pass.setAttribute("autocomplete", "current-password");

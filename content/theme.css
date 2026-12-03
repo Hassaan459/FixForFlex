@@ -160,6 +160,11 @@ html.mw-theme .m-portlet {
   background: var(--paper) !important; border: 1px solid var(--rule) !important; border-radius: 2px !important;
   box-shadow: 0 0 0 1px rgba(15,25,45,.07), 0 4px 10px rgba(15,25,45,.10), 0 22px 48px -14px rgba(15,25,45,.32) !important; overflow: hidden;
 }
+/* FLEX paints plain text in a sheet black (unreadable in dark mode); use the theme's ink, so anything FLEX leaves unstyled stays readable */
+html.mw-theme .m-portlet .m-portlet__body { color: var(--ink) !important; }
+/* Stacked sheets (Home, Fee Details, Transcript) get the same breathing room as the page margins, so their shadows don't run into each other */
+html.mw-theme .m-portlet { margin-bottom: 24px !important; }
+html.mw-theme .m-portlet:last-child { margin-bottom: 0 !important; }
 html.mw-theme.mw-dark .m-portlet { box-shadow: 0 0 0 1px rgba(255,255,255,.05), 0 22px 48px -14px rgba(0,0,0,.8) !important; }
 html.mw-theme .m-portlet .m-portlet__head {
   background: transparent !important; border-bottom: 1px solid var(--rule-2) !important; height: auto !important;
@@ -236,10 +241,23 @@ html.mw-theme .table tbody tr:last-child td { border-bottom: 0 !important; }
 /* ---------- Controls ---------- */
 html.mw-theme .btn { border-radius: 2px !important; box-shadow: none !important; }
 html.mw-theme .btn-brand, html.mw-theme .btn-primary { background: var(--navy) !important; border-color: var(--navy) !important; color: var(--paper) !important; font-weight: 500; }
+/* The theme pins the button colour, so FLEX's own hover no longer shows; a slight lift says it's clickable */
+html.mw-theme .btn-brand:hover, html.mw-theme .btn-primary:hover { filter: brightness(1.1); }
+html.mw-theme.mw-dark .btn-brand:hover, html.mw-theme.mw-dark .btn-primary:hover { filter: brightness(1.08); }
+html.mw-theme select.btn:hover, html.mw-theme #SemId:hover { filter: none; border-color: var(--ink-3) !important; }
 html.mw-theme select.btn, html.mw-theme #SemId {
   background-color: var(--paper) !important; color: var(--ink) !important; border: 1px solid var(--rule-2) !important;
   border-radius: 2px !important; padding: 7px 14px !important; font-weight: 500; font-size: 14px;
 }
+/* The semester picker looks the same on every page as on Marks: one box, the page's type, a plain chevron instead of the browser's arrow */
+html.mw-theme select#SemId {
+  -webkit-appearance: none; appearance: none; cursor: pointer; min-width: 180px; height: 38px;
+  padding: 0 40px 0 14px !important; font-weight: 600 !important; text-align: left;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5' stroke-linecap='square'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important; background-position: right 13px center !important;
+}
+html.mw-theme select#SemId:focus { border-color: var(--accent) !important; outline: 0 !important; }
+html.mw-theme select#SemId option { background: var(--paper); color: var(--ink); }
 html.mw-theme .form-control, html.mw-theme input, html.mw-theme select, html.mw-theme textarea { border-radius: 2px !important; border-color: var(--rule-2) !important; box-shadow: none !important; }
 html.mw-theme.mw-dark .form-control, html.mw-theme.mw-dark input, html.mw-theme.mw-dark select, html.mw-theme.mw-dark textarea,
 html.mw-theme.mw-dark .modal-content, html.mw-theme.mw-dark .dropdown-menu, html.mw-theme.mw-dark .m-dropdown__inner,
@@ -305,3 +323,8 @@ html.mw-theme .alert .close::before, html.mw-theme .m-alert .close::before, html
   line-height: 1 !important; color: inherit !important; display: block !important;
 }
 html.mw-theme .alert .close::after, html.mw-theme .m-alert .close::after, html.mw-theme button.close::after { content: none !important; }
+
+/* Notices with several lines (registration rules, request notes): the icon sits by the first line, not floating in the middle */
+html.mw-theme .m-alert:has(.ff-note, .mw-reg-rules) .m-alert__icon { vertical-align: top !important; padding-top: 14px !important; }
+/* Native radio buttons and checkboxes (feedback form, withdraw list) tick in the theme's accent, not the browser's blue */
+html.mw-theme input[type="radio"], html.mw-theme input[type="checkbox"] { accent-color: var(--accent); }

@@ -4,6 +4,8 @@
    under each semester name and marks pending grades. */
 /* Pending grades, what-if values and pickers use the logo accent (blue in light mode, green in dark), from theme.css. */
 html.mw-theme { --warn: var(--accent, #00ADEF); }
+/* Light mode: the sky blue is too pale for text on white (about 2.6:1); use the deeper shade the Grade Report uses (about 4.9:1) */
+html.mw-theme:not(.mw-dark) { --warn: #0077a8; }
 
 /* One semester per row, full width, stacked in FLEX's own order */
 html.mw-theme .m-section__content > .row { display: block !important; margin: 0 !important; }
@@ -11,6 +13,8 @@ html.mw-theme .m-section__content > .row > .col-md-6 {
   max-width: none !important; width: 100% !important; flex: none !important; padding: 0 !important; margin: 0 0 36px !important;
 }
 html.mw-theme .m-section__content > .row > .col-md-6:last-child { margin-bottom: 0 !important; }
+/* ...but the next row of semesters still starts a full gap below the last one */
+html.mw-theme .m-section__content > .row + .row { margin-top: 36px !important; }
 
 /* Semester header: name on the left, figures on the right */
 html.mw-theme .m-section__content .col-md-6 > .row:first-child {
@@ -60,14 +64,22 @@ html.mw-theme .m-section__content .table td.mw-ts-whatif-pt { color: var(--warn)
 
 /* Course table: outlined box with the shared strong shadow */
 html.mw-theme .m-section__content .table {
-  table-layout: auto; border: 1px solid var(--rule-2) !important; border-collapse: separate !important; border-spacing: 0;
+  table-layout: fixed; border: 1px solid var(--rule-2) !important; border-collapse: separate !important; border-spacing: 0;
   border-radius: 2px; overflow: hidden; box-shadow: 0 2px 4px rgba(15,25,45,.08), 0 10px 24px -8px rgba(15,25,45,.22);
 }
 html.mw-theme.mw-dark .m-section__content .table { box-shadow: 0 2px 4px rgba(0,0,0,.4), 0 10px 24px -8px rgba(0,0,0,.6); }
 html.mw-theme .m-section__content .table th { white-space: nowrap; }
+/* Same column widths in every semester, so Section, Crd, Grade and the rest line up from one table to the next */
+html.mw-theme .m-section__content .table th:nth-child(1) { width: 96px; }
+html.mw-theme .m-section__content .table th:nth-child(3) { width: 96px; }
+html.mw-theme .m-section__content .table th:nth-child(4) { width: 56px; }
+html.mw-theme .m-section__content .table th:nth-child(5) { width: 100px; }
+html.mw-theme .m-section__content .table th:nth-child(6) { width: 72px; }
+html.mw-theme .m-section__content .table th:nth-child(7) { width: 104px; }
+html.mw-theme .m-section__content .table th:nth-child(8) { width: 88px; }
 html.mw-theme .m-section__content .table td { padding: 9px 14px !important; }
 /* Code and course name read left to right; the course name takes the spare width */
-html.mw-theme .m-section__content .table td:nth-child(2), html.mw-theme .m-section__content .table th:nth-child(2) { text-align: left !important; width: 100%; }
+html.mw-theme .m-section__content .table td:nth-child(2), html.mw-theme .m-section__content .table th:nth-child(2) { text-align: left !important; width: auto; }
 html.mw-theme .m-section__content .table td:first-child { font-family: var(--mono) !important; font-size: 13.5px; white-space: nowrap; color: var(--ink-2) !important; }
 html.mw-theme .m-section__content .table td:nth-child(3) { white-space: nowrap; color: var(--ink-2) !important; }
 html.mw-theme .m-section__content .table td:nth-child(5) { font-weight: 700; }
