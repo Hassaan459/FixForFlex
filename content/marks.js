@@ -30,22 +30,17 @@
   function fixCategory(table) {
     const col = columnMap(table);
     if (col.obtained == null || col.total == null || col.weight == null) return null;
-    const r = { weight: 0, earned: 0, classEarned: 0, classWeight: 0, gradedWeight: 0, rawObt: 0, rawOut: 0, rawClass: 0, rawClassOut: 0 };
+    const r = { weight: 0, earned: 0, classEarned: 0, classWeight: 0, gradedWeight: 0, rawObt: 0, rawOut: 0, rawClass: 0, rawClassOut: 0, table };
 
     table.querySelectorAll("tr.calculationrow").forEach((tr) => {
       const cells = tr.children;
       const w = num(txt(cells[col.weight]));
-      let o = num(txt(cells[col.obtained]));
+      const o = num(txt(cells[col.obtained]));
       const t = num(txt(cells[col.total]));
       const a = col.avg != null ? num(txt(cells[col.avg])) : NaN;
       if (Number.isFinite(w)) r.weight += w;
       if (!(Number.isFinite(t) && t > 0)) return;
-      // "-" with a class average = assessment held, no marks for you (absent): counts as 0.
-      if (!Number.isFinite(o) && Number.isFinite(a)) {
-        o = 0;
-        const c = cells[col.obtained];
-        if (c && !c.querySelector(".mw-absent")) c.innerHTML = '<span class="mw-absent">Absent</span>';
-      }
+      // "-" stays exactly as FLEX shows it: not graded, not relabelled.
       if (!Number.isFinite(o)) return; // not graded yet
       r.rawObt += o; r.rawOut += t;
       if (Number.isFinite(a)) { r.rawClass += a; r.rawClassOut += t; }
@@ -141,6 +136,192 @@
     sum.insertAdjacentHTML("beforeend", `<span class="mw-pct${pct < 50 ? " mw-pct-low" : ""}">${pct}%</span>`);
   }
 
+  // ---- Grade Planner ----
+  // One button on the course title line (what it does is in its tooltip). While it's on:
+  //  - each section's total in its header becomes a box: type what it could end up at (e.g. Quiz 5 -> 7)
+  //    and the grand total follows. Nothing inside a section is editable.
+  //  - a "+" box under the last section adds a row for anything not on FLEX yet (Final, Project...):
+  //    name, expected marks and weightage, typed straight in.
+  //  - once the weightages add up to 100, the expected grade shows (FAST's absolute scale).
+  // No prediction: every number is yours. Esc cancels.
+  const GRADES = [[90, "A+"], [86, "A"], [82, "A-"], [78, "B+"], [74, "B"], [70, "B-"], [66, "C+"], [62, "C"], [58, "C-"], [54, "D+"], [50, "D"], [0, "F"]];
+  const gradeFor = (pct) => GRADES.find(([min]) => pct >= min - 1e-9)[1];
+  const n2 = (v) => +(+v).toFixed(2);
+
+  function buildWhatIf(stats, cats, raw, show) {
+    // A section can be tried if it carries weight (or raw marks, for courses without weightages).
+    const items = cats.map((r) => {
+      const out = raw ? r.rawOut : (r.gradedWeight || r.weight);
+      const real = raw ? r.rawObt : (r.gradedWeight ? r.earned : NaN);
+      const head = r.table.closest(".card")?.querySelector(".card-header");
+      return { r, out, real, graded: raw ? r.rawOut > 0 : r.gradedWeight > 0, val: null, name: head ? txt(head.querySelector(".mw-sec-name") || head) : "Section" };
+    }).filter((x) => x.out > 0);
+    if (!items.length) return;
+
+    const bar = document.createElement("div");
+    bar.className = "mw-wi";
+    bar.innerHTML = `
+      <button type="button" class="mw-wi-reset mw-hide" title="Clear everything you typed and start again">Reset</button>
+      <button type="button" class="mw-wi-btn" aria-pressed="false">Grade Planner</button>`;
+    const pane = stats.closest("div.tab-pane");
+    const title = pane && pane.querySelector("#accordion > h5, h5");
+    if (title) title.before(bar); else stats.after(bar);
+    const btnWi = bar.querySelector(".mw-wi-btn"), reset = bar.querySelector(".mw-wi-reset");
+    // One Grade Planner: section totals become boxes and, unless the course is on raw marks, a "+" adds rows for
+    // what's still to come. The grade shows only once the weightages reach 100.
+    let mode = null; // null | "whatif" (raw-marks courses: boxes only) | "plan"
+    const onMode = raw ? "whatif" : "plan";
+    let plan = []; // rows you add with "+": { name, exp, w }
+    const listedW = items.reduce((a, x) => a + x.out, 0);
+
+    const labels = () => {
+      btnWi.title = mode ? "Close the Grade Planner and show your real totals (Esc)"
+        : raw ? "Change a section's total (e.g. Quiz 5 to 7) and see your new grand total"
+        : "Change a section's total (e.g. Quiz 5 to 7) and see your new grand total. Use + to add the Final and the rest, and once it adds up to 100 you'll see your expected grade";
+      btnWi.setAttribute("aria-pressed", String(!!mode));
+    };
+
+    const calc = () => {
+      let obt = 0, out = 0, changed = false, blanks = 0;
+      items.forEach((x) => {
+        const v = mode && x.val != null ? x.val : x.real;
+        if (mode && x.val != null) changed = true;
+        if (Number.isFinite(v)) { obt += v; out += x.out; } else if (mode === "plan") blanks++;
+      });
+      if (mode !== "plan") return { obt, out, changed };
+      let totalW = out + items.reduce((a, x) => a + (Number.isFinite(x.val != null ? x.val : x.real) ? 0 : x.out), 0);
+      plan.forEach((p) => {
+        const w = Number.isFinite(p.w) ? p.w : 0;
+        totalW += w;
+        // A part with no expected marks yet doesn't count, and there's no grade until every box has some.
+        if (Number.isFinite(p.exp)) { obt += p.exp; out += w; changed = true; } else if (w > 0) blanks++;
+      });
+      const pct = out ? (obt / out) * 100 : NaN;
+      const full = Math.abs(totalW - 100) < 0.05;
+      return { obt, out, changed: changed || plan.length > 0, edited: changed || plan.length > 0,
+        // Short of 100 (or boxes left empty), the grade is a prediction: the same percentage on everything
+        // still to come. At 100 with every box filled it's the planned grade.
+        plan: { blanks, pct, full, predicted: !full || blanks > 0, grade: Number.isFinite(pct) && out > 0 ? gradeFor(pct) : null } };
+    };
+    const update = () => {
+      const t = calc();
+      // While planning, the scaling box is there from the start; "Your total" only changes once you type.
+      show(t.changed ? t : mode === "plan" ? { ...t, idle: true } : null);
+      reset.classList.toggle("mw-hide", !(mode && t.changed));
+    };
+
+    const guard = (el) => ["click", "mousedown", "keydown"].forEach((ev) => el.addEventListener(ev, (e) => e.stopPropagation()));
+    const numIn = (cls, label) => {
+      const i = document.createElement("input");
+      i.type = "number"; i.step = "any"; i.min = "0"; i.className = "mw-wi-input " + cls;
+      i.setAttribute("aria-label", label);
+      return i;
+    };
+    const val = (i) => (i.value.trim() === "" ? NaN : Math.max(0, num(i.value)));
+
+    // Boxes in every section header.
+    const boxes = () => items.forEach((x) => {
+      const card = x.r.table.closest(".card");
+      const head = card && card.querySelector(".card-header");
+      if (!head) return;
+      card.classList.toggle("mw-wi-on", !!mode);
+      head.querySelector(".mw-wi-cat")?.remove();
+      if (!mode) return;
+      const box = document.createElement("div");
+      box.className = "mw-wi-cat";
+      const inp = numIn("", `Planned total for ${x.name}`);
+      box.append(inp);
+      box.insertAdjacentHTML("beforeend", `<span class="mw-of">/ ${raw ? n2(x.out) : fmt(x.out)}</span>`);
+      inp.max = String(x.out);
+      inp.placeholder = x.graded ? n2(x.real) : "-";
+      inp.title = x.graded ? `Current total: ${n2(x.real)}` : "Not graded yet: type what you expect";
+      inp.value = x.val != null ? x.val : (x.graded ? n2(x.real) : "");
+      guard(box);
+      inp.addEventListener("input", () => {
+        const v = val(inp);
+        if (!Number.isFinite(v) || (x.graded && Math.abs(v - x.real) < 0.005)) x.val = null; // back to the real total
+        else x.val = v;
+        inp.classList.toggle("mw-wi-edited", x.val != null);
+        inp.classList.toggle("mw-wi-over", Number.isFinite(v) && v > x.out + 1e-9);
+        update();
+      });
+      inp.classList.toggle("mw-wi-edited", x.val != null);
+      head.appendChild(box);
+    });
+
+    // Rows you add, under the last section, looking like the sections themselves, then a "+" box.
+    const lastCard = items[items.length - 1].r.table.closest(".card");
+    const holder = document.createElement("div");
+    holder.className = "mw-plan mw-hide";
+    if (lastCard) lastCard.parentElement.appendChild(holder);
+    const drawPlan = (focusLast) => {
+      holder.textContent = "";
+      plan.forEach((p, i) => {
+        const card = document.createElement("div");
+        card.className = "card mw-plan-card";
+        card.innerHTML = `<div class="card-header"><div class="mw-plan-line"></div></div>`;
+        const line = card.querySelector(".mw-plan-line");
+        const name = document.createElement("input");
+        name.type = "text"; name.className = "mw-plan-name"; name.placeholder = "Final, Project...";
+        name.value = p.name; name.setAttribute("aria-label", "Name");
+        const ei = numIn("mw-plan-e", "Expected marks"), wi = numIn("mw-plan-w", "Weightage");
+        ei.placeholder = "-"; ei.title = "The marks you expect";
+        wi.placeholder = "weight"; wi.title = "Weightage: how many of the 100 marks this is worth";
+        ei.value = Number.isFinite(p.exp) ? p.exp : "";
+        wi.value = Number.isFinite(p.w) ? p.w : "";
+        const x = document.createElement("button");
+        x.type = "button"; x.className = "mw-plan-x"; x.textContent = "×"; x.title = "Remove"; x.setAttribute("aria-label", "Remove");
+        const nums = document.createElement("div");
+        nums.className = "mw-wi-cat mw-plan-nums";
+        nums.append(ei, Object.assign(document.createElement("span"), { className: "mw-of", textContent: "/" }), wi, x);
+        line.append(name, nums);
+        const over = () => ei.classList.toggle("mw-wi-over", Number.isFinite(p.exp) && Number.isFinite(p.w) && p.exp > p.w + 1e-9);
+        name.addEventListener("input", () => { p.name = name.value; });
+        ei.addEventListener("input", () => { p.exp = val(ei); ei.classList.toggle("mw-wi-edited", Number.isFinite(p.exp)); over(); update(); });
+        wi.addEventListener("input", () => { p.w = val(wi); over(); update(); });
+        ei.classList.toggle("mw-wi-edited", Number.isFinite(p.exp));
+        x.addEventListener("click", () => { plan.splice(i, 1); drawPlan(); update(); });
+        holder.appendChild(card);
+        if (focusLast && i === plan.length - 1) setTimeout(() => name.focus(), 0);
+      });
+      const plus = document.createElement("button");
+      plus.type = "button"; plus.className = "mw-plan-plus";
+      // Drawn, not typed: a "+" character sits off-centre in most fonts.
+      plus.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v14M1 8h14" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>';
+      plus.title = "Add something still to come, like the Final or a Project";
+      plus.setAttribute("aria-label", plus.title);
+      plus.addEventListener("click", () => {
+        // A new row starts with whatever weightage is still missing from 100.
+        const used = listedW + plan.reduce((a, p) => a + (Number.isFinite(p.w) ? p.w : 0), 0);
+        plan.push({ name: "", exp: NaN, w: used < 99.995 ? n2(100 - used) : NaN });
+        drawPlan(true); update();
+      });
+      holder.appendChild(plus);
+    };
+
+    const setMode = (m) => {
+      mode = m;
+      labels();
+      boxes();
+      holder.classList.toggle("mw-hide", mode !== "plan");
+      if (mode === "plan") drawPlan();
+      update();
+    };
+    const clearAll = () => { items.forEach((x) => { x.val = null; }); plan = []; };
+
+    labels();
+    btnWi.addEventListener("click", () => setMode(mode ? null : onMode));
+    reset.addEventListener("click", () => { clearAll(); setMode(mode); });
+    // Esc cancels: everything typed is cleared and the real totals come back.
+    window.addEventListener("keydown", (e) => {
+      if ((e.key !== "Escape" && e.key !== "Esc") || !mode) return;
+      if (pane && !pane.getClientRects().length) return; // another course's tab is the one showing
+      if (pane && pane.contains(document.activeElement)) document.activeElement.blur();
+      clearAll();
+      setMode(null);
+    }, true);
+  }
+
   async function fetchOfficial(courseId) {
     const semSel = document.getElementById("SemId");
     const semId = (semSel && semSel.value) || new URLSearchParams(location.search).get("semid");
@@ -205,6 +386,7 @@
     let weight = 0, earned = 0, classEarned = 0, classWeight = 0, gradedWeight = 0;
     let rawObt = 0, rawOut = 0, rawClass = 0, rawClassOut = 0;
     let grandTable = null;
+    const cats = [];
 
     tables.forEach((table) => {
       const collapse = table.closest(".collapse");
@@ -212,6 +394,7 @@
       const r = fixCategory(table);
       if (!r) return;
       addSummary(table, r);
+      cats.push(r);
       weight += r.weight; earned += r.earned; gradedWeight += r.gradedWeight;
       classEarned += r.classEarned; classWeight += r.classWeight;
       rawObt += r.rawObt; rawOut += r.rawOut; rawClass += r.rawClass; rawClassOut += r.rawClassOut;
@@ -260,6 +443,71 @@
       <div class="mw-stat mw-minmax"><div class="mw-k">Class min / max</div><div class="mw-v"><span class="mw-c-min">–</span> / <span class="mw-c-max">–</span></div><div class="mw-n">&nbsp;</div></div>
       <div class="mw-stat"><div class="mw-k">Total weightage</div><div class="mw-v">${fmt(weight)}</div><div class="mw-n">&nbsp;</div></div>`;
     grandTable.parentElement.insertBefore(stats, grandTable);
+    // Grade Planner: "Your total" shows the planned total, and goes back after.
+    const main = stats.querySelector(".mw-stat-main"), mainHtml = main.innerHTML;
+    // Scaling takes the place of "Total weightage" while planning. Additive and multiplicative scaling are
+    // separate things, so each has its own box and its own result (never combined).
+    const lastStat = stats.querySelector(".mw-stat:last-child");
+    let scaleEl = null, lastT = null;
+    const scaleBox = () => {
+      if (scaleEl) return scaleEl;
+      scaleEl = document.createElement("div");
+      scaleEl.className = "mw-stat mw-scale mw-hide";
+      scaleEl.innerHTML = `<div class="mw-k">Scaling</div>
+        <div class="mw-scale-cols">
+          <div class="mw-scale-cell" title="Additive: marks added to your total (out of 100)">
+            <div class="mw-scale-in"><span class="mw-scale-op">+</span><input type="number" step="any" class="mw-wi-input mw-scale-add" placeholder="0" aria-label="Additive scaling: marks added"></div>
+            <div class="mw-scale-out"></div>
+          </div>
+          <div class="mw-scale-cell" title="Multiplicative: your total multiplied by a factor">
+            <div class="mw-scale-in"><span class="mw-scale-op">\u00d7</span><input type="number" step="any" min="0" class="mw-wi-input mw-scale-mul" placeholder="1" aria-label="Multiplicative scaling: multiply by"></div>
+            <div class="mw-scale-out"></div>
+          </div>
+        </div>`;
+      scaleEl.querySelectorAll("input").forEach((i) => i.addEventListener("input", () => lastT && showWhatIf(lastT)));
+      lastStat.after(scaleEl);
+      return scaleEl;
+    };
+    const showScale = (t) => {
+      const on = !!(t && t.plan);
+      if (!on && !scaleEl) return;
+      const el = scaleBox();
+      el.classList.toggle("mw-hide", !on);
+      lastStat.classList.toggle("mw-hide", on);
+      if (!on) { el.querySelectorAll("input").forEach((i) => { i.value = ""; }); return; }
+      const p = t.plan;
+      const one = (sel, fn) => {
+        const inp = el.querySelector(sel), out = inp.closest(".mw-scale-cell").querySelector(".mw-scale-out"), v = num(inp.value);
+        if (!Number.isFinite(p.pct) || !Number.isFinite(v)) { out.innerHTML = "&nbsp;"; out.title = ""; return; }
+        const sp = Math.max(0, Math.min(100, fn(p.pct, v)));
+        // The grade once the plan reaches 100; until then, the scaled percentage.
+        out.innerHTML = p.grade ? `<b class="mw-scale-grade">${gradeFor(sp)}</b>` : "&nbsp;";
+        out.title = p.grade ? `${sp.toFixed(1)}%: your ${p.predicted ? "predicted " : ""}${p.grade} becomes ${gradeFor(sp)}` : "";
+      };
+      one(".mw-scale-add", (pct, v) => pct + v);
+      one(".mw-scale-mul", (pct, v) => pct * v);
+    };
+    const showWhatIf = (t) => {
+      lastT = t;
+      showScale(t);
+      main.classList.toggle("mw-wi-total", !!t && !t.idle);
+      if (!t) { main.innerHTML = mainHtml; return; }
+      const f = (v) => (raw ? String(n2(v)) : fmt(v));
+      const was = raw ? `${f(rawObt)} / ${f(rawOut)}` : gradedWeight ? `${fmt(earned)} / ${fmt(gradedWeight)}` : "no marks";
+      if (t.plan) {
+        const p = t.plan;
+        const note = t.idle ? "&nbsp;" : `Current: ${was}`;
+        const tip = p.predicted ? `Predicted: what you'd get scoring ${Number.isFinite(p.pct) ? p.pct.toFixed(1) : "the same"}% on everything still to come (FAST absolute scale)` : "FAST absolute scale";
+        main.innerHTML = `<div class="mw-k">Your total</div>
+          <div class="mw-v mw-v-plan">${f(t.obt)}<span class="mw-of"> / ${n2(t.out)}</span>${p.grade ? `<span class="mw-grade${p.predicted ? " mw-grade-pred" : ""}" title="${tip}">${p.grade}</span>` : ""}</div>
+          <div class="mw-n">${note}</div>`;
+        return;
+      }
+      main.innerHTML = `<div class="mw-k">Your total</div>
+        <div class="mw-v">${f(t.obt)}<span class="mw-of"> / ${f(t.out)}</span></div>
+        <div class="mw-n">Current: ${was}</div>`;
+    };
+    try { buildWhatIf(stats, cats, raw, showWhatIf); } catch (e) { console.warn("[Marks Watcher] what-if", e); }
     const diffEl = stats.querySelector(".mw-avg .mw-n");
     const showDiff = (avg) => {
       if (raw || !Number.isFinite(avg) || !gradedWeight) return;
