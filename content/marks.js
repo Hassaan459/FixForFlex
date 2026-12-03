@@ -501,14 +501,14 @@
       if (t.plan) {
         const p = t.plan;
         const note = p.full && p.blanks ? `fill in every box to see your grade` : `Current: ${was}`;
-        main.innerHTML = `<div class="mw-k">Planned total</div>
+        main.innerHTML = `<div class="mw-k">Your total</div>
           <div class="mw-v mw-v-plan">${f(t.obt)}<span class="mw-of"> / ${n2(t.out)}</span>${p.grade ? `<span class="mw-grade" title="FAST absolute scale">${p.grade}</span>` : ""}</div>
-          <div class="mw-n">${Number.isFinite(p.pct) ? p.pct.toFixed(1) + "% \u00b7 " : ""}${note}</div>`;
+          <div class="mw-n">${note}</div>`;
         return;
       }
-      main.innerHTML = `<div class="mw-k">Planned total</div>
+      main.innerHTML = `<div class="mw-k">Your total</div>
         <div class="mw-v">${f(t.obt)}<span class="mw-of"> / ${f(t.out)}</span></div>
-        <div class="mw-n">${t.out ? ((t.obt / t.out) * 100).toFixed(1) + "% \u00b7 " : ""}Current: ${was}</div>`;
+        <div class="mw-n">Current: ${was}</div>`;
     };
     try { buildWhatIf(stats, cats, raw, showWhatIf); } catch (e) { console.warn("[Marks Watcher] what-if", e); }
     const diffEl = stats.querySelector(".mw-avg .mw-n");
