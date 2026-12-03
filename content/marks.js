@@ -199,7 +199,9 @@
       const pct = out ? (obt / out) * 100 : NaN;
       const full = Math.abs(totalW - 100) < 0.05;
       return { obt, out, changed: changed || plan.length > 0, edited: changed || plan.length > 0,
-        plan: { blanks, pct, full, grade: Number.isFinite(pct) && !blanks && full ? gradeFor(pct) : null } };
+        // Short of 100 (or boxes left empty), the grade is a prediction: the same percentage on everything
+        // still to come. At 100 with every box filled it's the planned grade.
+        plan: { blanks, pct, full, predicted: !full || blanks > 0, grade: Number.isFinite(pct) && out > 0 ? gradeFor(pct) : null } };
     };
     const update = () => {
       const t = calc();
@@ -479,8 +481,8 @@
         if (!Number.isFinite(p.pct) || !Number.isFinite(v)) { out.innerHTML = "&nbsp;"; out.title = ""; return; }
         const sp = Math.max(0, Math.min(100, fn(p.pct, v)));
         // The grade once the plan reaches 100; until then, the scaled percentage.
-        out.innerHTML = p.grade ? `<b class="mw-scale-grade">${gradeFor(sp)}</b>` : `<span class="mw-of">${sp.toFixed(1)}%</span>`;
-        out.title = p.grade ? `${sp.toFixed(1)}%: your ${p.grade} becomes ${gradeFor(sp)}` : "Plan everything up to 100 to see the scaled grade";
+        out.innerHTML = p.grade ? `<b class="mw-scale-grade">${gradeFor(sp)}</b>` : "&nbsp;";
+        out.title = p.grade ? `${sp.toFixed(1)}%: your ${p.predicted ? "predicted " : ""}${p.grade} becomes ${gradeFor(sp)}` : "";
       };
       one(".mw-scale-add", (pct, v) => pct + v);
       one(".mw-scale-mul", (pct, v) => pct * v);
@@ -489,14 +491,15 @@
       lastT = t;
       showScale(t);
       main.classList.toggle("mw-wi-total", !!t && !t.idle);
-      if (!t || t.idle) { main.innerHTML = mainHtml; return; }
+      if (!t) { main.innerHTML = mainHtml; return; }
       const f = (v) => (raw ? String(n2(v)) : fmt(v));
       const was = raw ? `${f(rawObt)} / ${f(rawOut)}` : gradedWeight ? `${fmt(earned)} / ${fmt(gradedWeight)}` : "no marks";
       if (t.plan) {
         const p = t.plan;
-        const note = p.full && p.blanks ? `fill in every box to see your grade` : `Current: ${was}`;
+        const note = t.idle ? "&nbsp;" : `Current: ${was}`;
+        const tip = p.predicted ? `Predicted: what you'd get scoring ${Number.isFinite(p.pct) ? p.pct.toFixed(1) : "the same"}% on everything still to come (FAST absolute scale)` : "FAST absolute scale";
         main.innerHTML = `<div class="mw-k">Your total</div>
-          <div class="mw-v mw-v-plan">${f(t.obt)}<span class="mw-of"> / ${n2(t.out)}</span>${p.grade ? `<span class="mw-grade" title="FAST absolute scale">${p.grade}</span>` : ""}</div>
+          <div class="mw-v mw-v-plan">${f(t.obt)}<span class="mw-of"> / ${n2(t.out)}</span>${p.grade ? `<span class="mw-grade${p.predicted ? " mw-grade-pred" : ""}" title="${tip}">${p.grade}</span>` : ""}</div>
           <div class="mw-n">${note}</div>`;
         return;
       }
