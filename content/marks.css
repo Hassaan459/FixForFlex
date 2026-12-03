@@ -164,3 +164,10 @@ html.mw-theme .mw-stat-main.mw-wi-total .mw-k { color: var(--accent) !important;
 .mw-v-plan { white-space: nowrap; }
 .mw-grade { margin-left: 12px; padding: 1px 8px; font-size: .55em; }
 .mw-plan-plus svg { display: block; }
+
+/* Scaling: sits where "Total weightage" was while planning */
+.mw-scale-in { display: flex; gap: 12px; align-items: center; height: 31px; }
+.mw-scale-in label { margin: 0; display: inline-flex; align-items: center; gap: 5px; font-size: 15px; font-weight: 600; color: var(--ink-3); cursor: default; }
+.mw-scale .mw-wi-input { width: 58px; height: 30px; font-size: 15px; }
+.mw-scale-out { font-variant-numeric: tabular-nums; }
+.mw-scale-grade { font-weight: 800; color: var(--accent); }
