@@ -136,7 +136,7 @@
     sum.insertAdjacentHTML("beforeend", `<span class="mw-pct${pct < 50 ? " mw-pct-low" : ""}">${pct}%</span>`);
   }
 
-  // ---- What-If ----
+  // ---- Grade Planner ----
   // One button on the course title line (what it does is in its tooltip). While it's on:
   //  - each section's total in its header becomes a box: type what it could end up at (e.g. Quiz 5 -> 7)
   //    and the grand total follows. Nothing inside a section is editable.
@@ -162,12 +162,12 @@
     bar.className = "mw-wi";
     bar.innerHTML = `
       <button type="button" class="mw-wi-reset mw-hide" title="Clear everything you typed and start again">Reset</button>
-      <button type="button" class="mw-wi-btn" aria-pressed="false">What-If</button>`;
+      <button type="button" class="mw-wi-btn" aria-pressed="false">Grade Planner</button>`;
     const pane = stats.closest("div.tab-pane");
     const title = pane && pane.querySelector("#accordion > h5, h5");
     if (title) title.before(bar); else stats.after(bar);
     const btnWi = bar.querySelector(".mw-wi-btn"), reset = bar.querySelector(".mw-wi-reset");
-    // One What-If: section totals become boxes and, unless the course is on raw marks, a "+" adds rows for
+    // One Grade Planner: section totals become boxes and, unless the course is on raw marks, a "+" adds rows for
     // what's still to come. The grade shows only once the weightages reach 100.
     let mode = null; // null | "whatif" (raw-marks courses: boxes only) | "plan"
     const onMode = raw ? "whatif" : "plan";
@@ -175,7 +175,7 @@
     const listedW = items.reduce((a, x) => a + x.out, 0);
 
     const labels = () => {
-      btnWi.title = mode ? "Close What-If and show your real totals (Esc)"
+      btnWi.title = mode ? "Close the Grade Planner and show your real totals (Esc)"
         : raw ? "Change a section's total (e.g. Quiz 5 to 7) and see your new grand total"
         : "Change a section's total (e.g. Quiz 5 to 7) and see your new grand total. Use + to add the Final and the rest, and once it adds up to 100 you'll see your expected grade";
       btnWi.setAttribute("aria-pressed", String(!!mode));
@@ -226,7 +226,7 @@
       if (!mode) return;
       const box = document.createElement("div");
       box.className = "mw-wi-cat";
-      const inp = numIn("", `What-if total for ${x.name}`);
+      const inp = numIn("", `Planned total for ${x.name}`);
       box.append(inp);
       box.insertAdjacentHTML("beforeend", `<span class="mw-of">/ ${raw ? n2(x.out) : fmt(x.out)}</span>`);
       inp.max = String(x.out);
@@ -438,7 +438,7 @@
       <div class="mw-stat mw-minmax"><div class="mw-k">Class min / max</div><div class="mw-v"><span class="mw-c-min">–</span> / <span class="mw-c-max">–</span></div><div class="mw-n">&nbsp;</div></div>
       <div class="mw-stat"><div class="mw-k">Total weightage</div><div class="mw-v">${fmt(weight)}</div><div class="mw-n">&nbsp;</div></div>`;
     grandTable.parentElement.insertBefore(stats, grandTable);
-    // What-If: "Your total" shows the what-if total, and goes back after.
+    // Grade Planner: "Your total" shows the planned total, and goes back after.
     const main = stats.querySelector(".mw-stat-main"), mainHtml = main.innerHTML;
     const showWhatIf = (t) => {
       main.classList.toggle("mw-wi-total", !!t);
@@ -448,12 +448,12 @@
       if (t.plan) {
         const p = t.plan;
         const note = p.full && p.blanks ? `fill in every box to see your grade` : `Current: ${was}`;
-        main.innerHTML = `<div class="mw-k">What-if total</div>
+        main.innerHTML = `<div class="mw-k">Planned total</div>
           <div class="mw-v mw-v-plan">${f(t.obt)}<span class="mw-of"> / ${n2(t.out)}</span>${p.grade ? `<span class="mw-grade" title="FAST absolute scale">${p.grade}</span>` : ""}</div>
           <div class="mw-n">${Number.isFinite(p.pct) ? p.pct.toFixed(1) + "% \u00b7 " : ""}${note}</div>`;
         return;
       }
-      main.innerHTML = `<div class="mw-k">What-if total</div>
+      main.innerHTML = `<div class="mw-k">Planned total</div>
         <div class="mw-v">${f(t.obt)}<span class="mw-of"> / ${f(t.out)}</span></div>
         <div class="mw-n">${t.out ? ((t.obt / t.out) * 100).toFixed(1) + "% \u00b7 " : ""}Current: ${was}</div>`;
     };
