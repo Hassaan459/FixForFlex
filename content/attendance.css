@@ -67,3 +67,16 @@ html.mw-theme .m-tabs__link .mw-tab-dot {
 /* Weekday before each date, quieter than the date */
 html.mw-theme .tab-pane .table .mw-day { color: var(--ink-3) !important; font-weight: 500; margin-right: 8px; display: inline-block; width: 2.4em; text-align: left; }
 
+
+/* "Registered Courses" and the course tabs: the title never breaks over two lines. When the tabs don't fit
+   beside it, they move as one row under the title, lined up with it, instead of spilling a course or two
+   onto a second line (attendance.js sets .mw-tabs-below). */
+html.mw-theme .m-portlet--tabs > .m-portlet__head { display: flex !important; flex-wrap: wrap; align-items: flex-end; column-gap: 24px; }
+html.mw-theme .m-portlet--tabs > .m-portlet__head > .m-portlet__head-caption { display: flex !important; flex: none; padding-right: 0 !important; }
+html.mw-theme .m-portlet--tabs > .m-portlet__head .m-portlet__head-text { white-space: nowrap; }
+html.mw-theme .m-portlet--tabs > .m-portlet__head > .m-portlet__head-tools { display: flex !important; flex: 0 1 auto; min-width: 0; margin-left: auto; }
+html.mw-theme .m-portlet--tabs > .m-portlet__head > .m-portlet__head-tools .nav { justify-content: flex-end; }
+html.mw-theme .m-portlet--tabs.mw-tabs-below > .m-portlet__head > .m-portlet__head-caption { padding-bottom: 4px !important; }
+html.mw-theme .m-portlet--tabs.mw-tabs-below > .m-portlet__head > .m-portlet__head-tools { margin-left: 0; flex-basis: 100%; }
+html.mw-theme .m-portlet--tabs.mw-tabs-below > .m-portlet__head > .m-portlet__head-tools .nav { justify-content: flex-start; }
+html.mw-theme .m-portlet--tabs.mw-tabs-below > .m-portlet__head > .m-portlet__head-tools .m-tabs__item:first-child .m-tabs__link { padding-left: 0 !important; }
