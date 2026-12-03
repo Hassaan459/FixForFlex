@@ -137,8 +137,7 @@ html.mw-theme input.mw-wi-input.mw-wi-edited { border-color: var(--accent) !impo
 html.mw-theme input.mw-wi-input.mw-wi-over { border-color: var(--bad) !important; color: var(--bad) !important; }
 .mw-wi-cat .mw-of { min-width: 3.8em; }
 
-/* Grade Planner: rows you add look like the sections above them, then a "+" box */
-.mw-wi .mw-wi-plan-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+/* What-If: rows you add look like the sections above them, then a "+" box */
 html.mw-theme .tab-pane .card.mw-plan-card { margin: 12px 0 0 !important; }
 .mw-plan-card .card-header { padding: 0 !important; }
 .mw-plan-line { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 22px 0 20px; }
