@@ -60,8 +60,10 @@ html.mw-theme .tab-pane .table tr:has(td.m--font-danger) td { background: color-
 html.mw-theme .tab-pane .table td.m--font-danger, html.mw-theme .tab-pane .table td.m--font-danger * { color: var(--bad) !important; font-weight: 700; }
 
 /* Red dot on a course tab with no absences left */
+/* It sits in the tab's top-right corner and takes no width, so the tabs stay as compact as on the Marks page */
+html.mw-theme .m-tabs-line .m-tabs__link { position: relative; }
 html.mw-theme .m-tabs__link .mw-tab-dot {
-  display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--bad); margin-left: 6px; vertical-align: 3px;
+  position: absolute; top: 8px; right: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--bad); margin: 0;
 }
 
 /* Weekday before each date, quieter than the date */
