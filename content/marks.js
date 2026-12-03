@@ -140,10 +140,9 @@
   // Two buttons on the course title line (what they do is in their tooltips):
   //  - What-If: each section's total in its header becomes a box. Type what a section could end up at
   //    (e.g. Quiz 5 -> 7) and the grand total follows. Nothing inside a section is editable.
-  //  - Grade Planner: the same boxes for graded sections, plus a list of what's still to come (ungraded
-  //    sections and anything not on FLEX yet, like the Final), each with a weightage you can change and the
-  //    marks you expect. Shows the expected total and the grade on FAST's absolute scale. No prediction:
-  //    every number comes from you.
+  //  - Grade Planner: the same boxes, plus a "+" box under the last section that adds a row for anything
+  //    not on FLEX yet (Final, Project...): name, expected marks and weightage, typed straight in.
+  //    Shows the expected total and the grade on FAST's absolute scale. No prediction: every number is yours.
   // Esc cancels either one.
   const GRADES = [[90, "A+"], [86, "A"], [82, "A-"], [78, "B+"], [74, "B"], [70, "B-"], [66, "C+"], [62, "C"], [58, "C-"], [54, "D+"], [50, "D"], [0, "F"]];
   const gradeFor = (pct) => GRADES.find(([min]) => pct >= min - 1e-9)[1];
@@ -170,16 +169,8 @@
     if (title) title.before(bar); else stats.after(bar);
     const btnWi = bar.querySelector(".mw-wi-btn"), btnPlan = bar.querySelector(".mw-wi-plan-btn"), reset = bar.querySelector(".mw-wi-reset");
     let mode = null; // null | "whatif" | "plan"
-
-    // Grade Planner rows: ungraded FLEX sections (weightage from FLEX) and, for what's left of 100, a Final.
+    let plan = []; // rows you add in the Grade Planner: { name, exp, w }
     const listedW = items.reduce((a, x) => a + x.out, 0);
-    const freshPlan = () => {
-      const rows = items.filter((x) => !x.graded).map((x) => ({ item: x, name: x.name, w: n2(x.out), exp: NaN }));
-      const left = n2(100 - listedW);
-      if (left > 0.004) rows.push({ name: "Final", w: left, exp: NaN, own: true });
-      return rows;
-    };
-    let plan = freshPlan();
 
     const labels = () => {
       btnWi.title = mode === "whatif" ? "Close What-If and show your real totals (Esc)"
@@ -187,7 +178,7 @@
       btnWi.setAttribute("aria-pressed", String(mode === "whatif"));
       if (btnPlan) {
         btnPlan.title = mode === "plan" ? "Close the Grade Planner (Esc)"
-          : "Add the Final and other remaining parts with their weightage and the marks you expect, and see your expected grade";
+          : "Add the Final and anything else still to come, with the marks you expect, and see your expected grade";
         btnPlan.setAttribute("aria-pressed", String(mode === "plan"));
       }
     };
@@ -195,51 +186,58 @@
     const calc = () => {
       let obt = 0, out = 0, changed = false, blanks = 0;
       items.forEach((x) => {
-        if (mode === "plan" && !x.graded) return; // these are in the planner list
         const v = mode && x.val != null ? x.val : x.real;
         if (mode && x.val != null) changed = true;
-        if (Number.isFinite(v)) { obt += v; out += x.out; }
+        if (Number.isFinite(v)) { obt += v; out += x.out; } else if (mode === "plan") blanks++;
       });
       if (mode !== "plan") return { obt, out, changed };
+      let totalW = out + items.reduce((a, x) => a + (Number.isFinite(x.val != null ? x.val : x.real) ? 0 : x.out), 0);
       plan.forEach((p) => {
         const w = Number.isFinite(p.w) ? p.w : 0;
-        // A part with no expected marks yet doesn't count, and there's no grade until every part has some.
+        totalW += w;
+        // A part with no expected marks yet doesn't count, and there's no grade until every box has some.
         if (Number.isFinite(p.exp)) { obt += p.exp; out += w; changed = true; } else if (w > 0) blanks++;
       });
       const pct = out ? (obt / out) * 100 : NaN;
-      const totalW = out + plan.reduce((a, p) => a + (!Number.isFinite(p.exp) && Number.isFinite(p.w) ? p.w : 0), 0);
-      return { obt, out, changed: true, edited: changed, plan: { blanks, pct, totalW, grade: Number.isFinite(pct) && !blanks ? gradeFor(pct) : null } };
+      return { obt, out, changed: true, edited: changed || plan.length > 0, plan: { blanks, pct, totalW, grade: Number.isFinite(pct) && !blanks ? gradeFor(pct) : null } };
     };
     const update = () => {
       const t = calc();
       show(mode === "plan" || t.changed ? t : null);
-      reset.classList.toggle("mw-hide", !(mode && (mode === "plan" ? t.edited || planEdited() : t.changed)));
+      reset.classList.toggle("mw-hide", !(mode && (mode === "plan" ? t.edited : t.changed)));
     };
-    const planEdited = () => JSON.stringify(plan.map((p) => [p.name, p.w, p.exp])) !== JSON.stringify(freshPlan().map((p) => [p.name, p.w, p.exp]));
 
-    // Boxes in section headers (graded sections in the planner; every section in What-If).
+    const guard = (el) => ["click", "mousedown", "keydown"].forEach((ev) => el.addEventListener(ev, (e) => e.stopPropagation()));
+    const numIn = (cls, label) => {
+      const i = document.createElement("input");
+      i.type = "number"; i.step = "any"; i.min = "0"; i.className = "mw-wi-input " + cls;
+      i.setAttribute("aria-label", label);
+      return i;
+    };
+    const val = (i) => (i.value.trim() === "" ? NaN : Math.max(0, num(i.value)));
+
+    // Boxes in every section header.
     const boxes = () => items.forEach((x) => {
       const card = x.r.table.closest(".card");
       const head = card && card.querySelector(".card-header");
       if (!head) return;
-      const want = mode === "whatif" || (mode === "plan" && x.graded);
-      card.classList.toggle("mw-wi-on", want);
+      card.classList.toggle("mw-wi-on", !!mode);
       head.querySelector(".mw-wi-cat")?.remove();
-      if (!want) return;
+      if (!mode) return;
       const box = document.createElement("div");
       box.className = "mw-wi-cat";
-      box.innerHTML = `<input type="number" step="any" min="0" class="mw-wi-input"><span class="mw-of">/ ${raw ? n2(x.out) : fmt(x.out)}</span>`;
-      const inp = box.querySelector("input");
+      const inp = numIn("", `What-if total for ${x.name}`);
+      box.append(inp);
+      box.insertAdjacentHTML("beforeend", `<span class="mw-of">/ ${raw ? n2(x.out) : fmt(x.out)}</span>`);
       inp.max = String(x.out);
       inp.placeholder = x.graded ? n2(x.real) : "-";
-      inp.title = x.graded ? `Real total: ${n2(x.real)}` : "Not graded yet";
-      inp.setAttribute("aria-label", `What-if total for ${x.name}`);
+      inp.title = x.graded ? `Current total: ${n2(x.real)}` : "Not graded yet: type what you expect";
       inp.value = x.val != null ? x.val : (x.graded ? n2(x.real) : "");
-      ["click", "mousedown", "keydown"].forEach((ev) => box.addEventListener(ev, (e) => e.stopPropagation()));
+      guard(box);
       inp.addEventListener("input", () => {
-        const v = inp.value.trim() === "" ? NaN : num(inp.value);
+        const v = val(inp);
         if (!Number.isFinite(v) || (x.graded && Math.abs(v - x.real) < 0.005)) x.val = null; // back to the real total
-        else x.val = Math.max(0, v);
+        else x.val = v;
         inp.classList.toggle("mw-wi-edited", x.val != null);
         inp.classList.toggle("mw-wi-over", Number.isFinite(v) && v > x.out + 1e-9);
         update();
@@ -248,58 +246,63 @@
       head.appendChild(box);
     });
 
-    // The planner list, under the grand total figures.
-    const panel = document.createElement("div");
-    panel.className = "mw-plan mw-hide";
-    stats.after(panel);
-    const drawPlan = () => {
-      panel.innerHTML = `<div class="mw-plan-head"><span>Still to come</span><span>Weightage</span><span>Expected marks</span><span></span></div>`;
+    // Grade Planner rows, under the last section, looking like the sections themselves, then a "+" box.
+    const lastCard = items[items.length - 1].r.table.closest(".card");
+    const holder = document.createElement("div");
+    holder.className = "mw-plan mw-hide";
+    if (lastCard) lastCard.parentElement.appendChild(holder);
+    const drawPlan = (focusLast) => {
+      holder.textContent = "";
       plan.forEach((p, i) => {
-        const row = document.createElement("div");
-        row.className = "mw-plan-row";
-        row.innerHTML = `<span class="mw-plan-name"></span>
-          <span><input type="number" step="any" min="0" class="mw-wi-input mw-plan-w" title="Weightage: how many of the 100 marks this part is worth"></span>
-          <span class="mw-plan-exp"><input type="number" step="any" min="0" class="mw-wi-input mw-plan-e" placeholder="-" title="The marks you expect, out of its weightage"><span class="mw-of"></span></span>
-          <span>${p.own ? `<button type="button" class="mw-plan-x" title="Remove this row" aria-label="Remove">×</button>` : ""}</span>`;
-        const name = row.querySelector(".mw-plan-name");
-        if (p.own) {
-          const ni = document.createElement("input");
-          ni.type = "text"; ni.className = "mw-wi-input mw-plan-n"; ni.value = p.name; ni.title = "Name (just for you)";
-          ni.addEventListener("input", () => { p.name = ni.value; update(); });
-          name.appendChild(ni);
-        } else name.textContent = p.name;
-        const wi = row.querySelector(".mw-plan-w"), ei = row.querySelector(".mw-plan-e"), of = row.querySelector(".mw-of");
-        wi.value = Number.isFinite(p.w) ? p.w : "";
+        const card = document.createElement("div");
+        card.className = "card mw-plan-card";
+        card.innerHTML = `<div class="card-header"><div class="mw-plan-line"></div></div>`;
+        const line = card.querySelector(".mw-plan-line");
+        const name = document.createElement("input");
+        name.type = "text"; name.className = "mw-plan-name"; name.placeholder = "Final, Project...";
+        name.value = p.name; name.setAttribute("aria-label", "Name");
+        const ei = numIn("mw-plan-e", "Expected marks"), wi = numIn("mw-plan-w", "Weightage");
+        ei.placeholder = "-"; ei.title = "The marks you expect";
+        wi.placeholder = "weight"; wi.title = "Weightage: how many of the 100 marks this is worth";
         ei.value = Number.isFinite(p.exp) ? p.exp : "";
-        const ofText = () => { of.textContent = `/ ${Number.isFinite(p.w) ? n2(p.w) : "–"}`; ei.max = Number.isFinite(p.w) ? String(p.w) : ""; };
+        wi.value = Number.isFinite(p.w) ? p.w : "";
+        const x = document.createElement("button");
+        x.type = "button"; x.className = "mw-plan-x"; x.textContent = "×"; x.title = "Remove"; x.setAttribute("aria-label", "Remove");
+        const nums = document.createElement("div");
+        nums.className = "mw-wi-cat mw-plan-nums";
+        nums.append(ei, Object.assign(document.createElement("span"), { className: "mw-of", textContent: "/" }), wi, x);
+        line.append(name, nums);
         const over = () => ei.classList.toggle("mw-wi-over", Number.isFinite(p.exp) && Number.isFinite(p.w) && p.exp > p.w + 1e-9);
-        ofText();
-        wi.addEventListener("input", () => { p.w = wi.value.trim() === "" ? NaN : Math.max(0, num(wi.value)); ofText(); over(); update(); });
-        ei.addEventListener("input", () => { p.exp = ei.value.trim() === "" ? NaN : Math.max(0, num(ei.value)); ei.classList.toggle("mw-wi-edited", Number.isFinite(p.exp)); over(); update(); });
+        name.addEventListener("input", () => { p.name = name.value; });
+        ei.addEventListener("input", () => { p.exp = val(ei); ei.classList.toggle("mw-wi-edited", Number.isFinite(p.exp)); over(); update(); });
+        wi.addEventListener("input", () => { p.w = val(wi); over(); update(); });
         ei.classList.toggle("mw-wi-edited", Number.isFinite(p.exp));
-        row.querySelector(".mw-plan-x")?.addEventListener("click", () => { plan.splice(i, 1); drawPlan(); update(); });
-        panel.appendChild(row);
+        x.addEventListener("click", () => { plan.splice(i, 1); drawPlan(); update(); });
+        holder.appendChild(card);
+        if (focusLast && i === plan.length - 1) setTimeout(() => name.focus(), 0);
       });
-      const add = document.createElement("button");
-      add.type = "button"; add.className = "mw-plan-add"; add.textContent = "+ Add";
-      add.title = "Add another part that's still to come, like a Project";
-      add.addEventListener("click", () => {
-        plan.push({ name: "", w: NaN, exp: NaN, own: true });
-        drawPlan(); update();
-        panel.querySelectorAll(".mw-plan-n")[panel.querySelectorAll(".mw-plan-n").length - 1]?.focus();
+      const plus = document.createElement("button");
+      plus.type = "button"; plus.className = "mw-plan-plus"; plus.textContent = "+";
+      plus.title = "Add something still to come, like the Final or a Project";
+      plus.setAttribute("aria-label", plus.title);
+      plus.addEventListener("click", () => {
+        // A new row starts with whatever weightage is still missing from 100.
+        const used = listedW + plan.reduce((a, p) => a + (Number.isFinite(p.w) ? p.w : 0), 0);
+        plan.push({ name: "", exp: NaN, w: used < 99.995 ? n2(100 - used) : NaN });
+        drawPlan(true); update();
       });
-      panel.appendChild(add);
+      holder.appendChild(plus);
     };
 
     const setMode = (m) => {
       mode = m;
       labels();
       boxes();
-      panel.classList.toggle("mw-hide", mode !== "plan");
+      holder.classList.toggle("mw-hide", mode !== "plan");
       if (mode === "plan") drawPlan();
       update();
     };
-    const clearAll = () => { items.forEach((x) => { x.val = null; }); plan = freshPlan(); };
+    const clearAll = () => { items.forEach((x) => { x.val = null; }); plan = []; };
 
     labels();
     btnWi.addEventListener("click", () => setMode(mode === "whatif" ? null : "whatif"));
@@ -445,7 +448,7 @@
       const was = raw ? `${f(rawObt)} / ${f(rawOut)}` : gradedWeight ? `${fmt(earned)} / ${fmt(gradedWeight)}` : "no marks";
       if (t.plan) {
         const p = t.plan, off = Math.abs(p.totalW - 100) > 0.05;
-        const note = p.blanks ? `type your expected marks below to see your grade` : off ? `weightages add up to ${n2(p.totalW)}, not 100` : `real so far: ${was}`;
+        const note = p.blanks ? `fill in every box to see your grade` : off ? `weightages add up to ${n2(p.totalW)}, not 100` : `Current: ${was}`;
         main.innerHTML = `<div class="mw-k">Expected total</div>
           <div class="mw-v mw-v-plan">${f(t.obt)}<span class="mw-of"> / ${n2(t.out)}</span>${p.grade ? `<span class="mw-grade" title="FAST absolute scale">${p.grade}</span>` : ""}</div>
           <div class="mw-n">${Number.isFinite(p.pct) ? p.pct.toFixed(1) + "% \u00b7 " : ""}${note}</div>`;
@@ -453,7 +456,7 @@
       }
       main.innerHTML = `<div class="mw-k">What-if total</div>
         <div class="mw-v">${f(t.obt)}<span class="mw-of"> / ${f(t.out)}</span></div>
-        <div class="mw-n">${t.out ? ((t.obt / t.out) * 100).toFixed(1) + "% \u00b7 " : ""}real: ${was}</div>`;
+        <div class="mw-n">${t.out ? ((t.obt / t.out) * 100).toFixed(1) + "% \u00b7 " : ""}Current: ${was}</div>`;
     };
     try { buildWhatIf(stats, cats, raw, showWhatIf); } catch (e) { console.warn("[Marks Watcher] what-if", e); }
     const diffEl = stats.querySelector(".mw-avg .mw-n");
