@@ -174,3 +174,4 @@ html.mw-theme .mw-stat-main.mw-wi-total .mw-k { color: var(--accent) !important;
 .mw-scale-out { margin: 6px 0 0 15px; width: 54px; min-height: 20px; text-align: center; font-size: 13px; font-variant-numeric: tabular-nums; }
 .mw-scale-grade { font-size: 16px; font-weight: 800; color: var(--accent); }
 html.mw-theme .mw-stats .mw-minmax .mw-v { white-space: nowrap; }
+.mw-grade.mw-grade-pred { border-style: dashed; }
