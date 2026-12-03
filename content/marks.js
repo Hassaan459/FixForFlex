@@ -161,7 +161,7 @@
     const btn = bar.querySelector(".mw-wi-btn"), reset = bar.querySelector(".mw-wi-reset");
     const label = () => {
       btn.textContent = on ? "Done" : "What-if";
-      btn.title = on ? "Stop the what-if and show your real totals again"
+      btn.title = on ? "Stop the what-if and show your real totals again (Esc also cancels it)"
         : "Type your own totals into each section (e.g. Quiz 5 to 7) and see what your grand total would be";
     };
     let on = false;
@@ -222,6 +222,13 @@
       boxes();
       update();
     });
+    // Esc cancels the what-if: edits are cleared and the real totals come back.
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || !on || (pane && !pane.offsetParent)) return;
+      items.forEach((x) => { x.val = null; x.r.table.closest(".card")?.querySelector(".mw-wi-cat")?.remove(); });
+      if (document.activeElement && bar.parentElement.closest(".tab-pane")?.contains(document.activeElement)) document.activeElement.blur();
+      btn.click();
+    }, true);
     reset.addEventListener("click", () => {
       items.forEach((x) => { x.val = null; x.r.table.closest(".card")?.querySelector(".mw-wi-cat")?.remove(); });
       boxes(); // fresh boxes with the real totals
