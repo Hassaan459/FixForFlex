@@ -442,21 +442,36 @@
     grandTable.parentElement.insertBefore(stats, grandTable);
     // Grade Planner: "Your total" shows the planned total, and goes back after.
     const main = stats.querySelector(".mw-stat-main"), mainHtml = main.innerHTML;
-    // Scaling takes the place of "Total weightage" while planning: add marks and/or multiply, on the
-    // percentage out of 100, then the grade from FAST's absolute scale again.
+    // Scaling takes the place of "Total weightage" while planning. It's one or the other, never both:
+    // additive (+ marks, out of 100) or multiplicative (x factor), then FAST's absolute scale again.
     const lastStat = stats.querySelector(".mw-stat:last-child");
-    let scaleEl = null, lastT = null;
+    let scaleEl = null, lastT = null, scaleKind = "add";
     const scaleBox = () => {
       if (scaleEl) return scaleEl;
       scaleEl = document.createElement("div");
       scaleEl.className = "mw-stat mw-scale mw-hide";
       scaleEl.innerHTML = `<div class="mw-k">Scaling</div>
         <div class="mw-scale-in">
-          <label title="Marks added to everyone's total (out of 100)">+ <input type="number" step="any" class="mw-wi-input mw-scale-add" placeholder="0" aria-label="Add marks"></label>
-          <label title="Every total multiplied by this">\u00d7 <input type="number" step="any" min="0" class="mw-wi-input mw-scale-mul" placeholder="1" aria-label="Multiply by"></label>
+          <span class="mw-seg" role="group" aria-label="Kind of scaling">
+            <button type="button" data-k="add" title="Additive: marks added to your total (out of 100)">+</button><button type="button" data-k="mul" title="Multiplicative: your total multiplied by a factor">\u00d7</button>
+          </span>
+          <input type="number" step="any" class="mw-wi-input mw-scale-v" aria-label="Scaling amount">
         </div>
         <div class="mw-n mw-scale-out">&nbsp;</div>`;
-      scaleEl.querySelectorAll("input").forEach((i) => i.addEventListener("input", () => lastT && showWhatIf(lastT)));
+      const inp = scaleEl.querySelector(".mw-scale-v");
+      const setKind = (k) => {
+        scaleKind = k;
+        scaleEl.querySelectorAll(".mw-seg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.k === k)));
+        inp.placeholder = k === "add" ? "0" : "1";
+        inp.title = k === "add" ? "Marks added (out of 100)" : "Multiply by";
+      };
+      scaleEl.querySelectorAll(".mw-seg button").forEach((b) => b.addEventListener("click", () => {
+        if (b.dataset.k !== scaleKind) { setKind(b.dataset.k); inp.value = ""; }
+        inp.focus();
+        lastT && showWhatIf(lastT);
+      }));
+      inp.addEventListener("input", () => lastT && showWhatIf(lastT));
+      setKind("add");
       lastStat.after(scaleEl);
       return scaleEl;
     };
@@ -466,12 +481,13 @@
       const el = scaleBox();
       el.classList.toggle("mw-hide", !on);
       lastStat.classList.toggle("mw-hide", on);
-      if (!on) { el.querySelectorAll("input").forEach((i) => { i.value = ""; }); return; }
-      const add = num(el.querySelector(".mw-scale-add").value), mul = num(el.querySelector(".mw-scale-mul").value);
+      const inp = el.querySelector(".mw-scale-v");
+      if (!on) { inp.value = ""; return; }
+      const v = num(inp.value);
       const out = el.querySelector(".mw-scale-out");
       const p = t.plan;
-      if (!Number.isFinite(p.pct) || (!Number.isFinite(add) && !Number.isFinite(mul))) { out.innerHTML = "&nbsp;"; out.title = ""; return; }
-      const sp = Math.max(0, Math.min(100, p.pct * (Number.isFinite(mul) ? mul : 1) + (Number.isFinite(add) ? add : 0)));
+      if (!Number.isFinite(p.pct) || !Number.isFinite(v)) { out.innerHTML = "&nbsp;"; out.title = ""; return; }
+      const sp = Math.max(0, Math.min(100, scaleKind === "add" ? p.pct + v : p.pct * v));
       out.innerHTML = `${sp.toFixed(1)}%${p.grade ? ` \u00b7 <b class="mw-scale-grade">${gradeFor(sp)}</b>` : ""}`;
       out.title = p.grade ? `Your ${p.grade} becomes ${gradeFor(sp)} with this scaling` : "Plan everything up to 100 to see the scaled grade";
     };

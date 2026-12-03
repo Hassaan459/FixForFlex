@@ -165,9 +165,15 @@ html.mw-theme .mw-stat-main.mw-wi-total .mw-k { color: var(--accent) !important;
 .mw-grade { margin-left: 12px; padding: 1px 8px; font-size: .55em; }
 .mw-plan-plus svg { display: block; }
 
-/* Scaling: sits where "Total weightage" was while planning */
-.mw-scale-in { display: flex; gap: 12px; align-items: center; height: 31px; }
-.mw-scale-in label { margin: 0; display: inline-flex; align-items: center; gap: 5px; font-size: 15px; font-weight: 600; color: var(--ink-3); cursor: default; }
-.mw-scale .mw-wi-input { width: 58px; height: 30px; font-size: 15px; }
+/* Scaling: sits where "Total weightage" was while planning. Additive or multiplicative, one at a time */
+.mw-scale-in { display: flex; gap: 8px; align-items: center; height: 31px; }
+.mw-seg { display: inline-flex; }
+.mw-seg button {
+  width: 30px; height: 30px; padding: 0; cursor: pointer; font: inherit; font-size: 16px; font-weight: 700; line-height: 1;
+  background: var(--paper); color: var(--ink-3); border: 1px solid var(--rule-2); border-radius: 0;
+}
+.mw-seg button + button { border-left: 0; }
+.mw-seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--paper); }
+.mw-scale .mw-wi-input { width: 64px; height: 30px; font-size: 15px; }
 .mw-scale-out { font-variant-numeric: tabular-nums; }
 .mw-scale-grade { font-weight: 800; color: var(--accent); }
