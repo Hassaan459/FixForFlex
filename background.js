@@ -535,12 +535,13 @@ async function homeUrl() {
 chrome.tabs.onRemoved.addListener((id) => pageTries.delete(id));
 
 // ---- Update notice ----
-// Unpacked installs never update themselves, so once a week look at the latest GitHub release
+// Unpacked installs never update themselves, so once a day look at the latest GitHub release
 // and remember it. When it is newer than this copy, the toolbar icon gets a "NEW" badge and the
 // popup shows a download link. The request is a plain anonymous GET to GitHub's public API:
 // nothing about the user or this copy is sent.
 const RELEASES_API = "https://api.github.com/repos/Hassaan459/FixForFlex/releases/latest";
-const UPDATE_EVERY_DAYS = 7;
+// The alarm wakes once a day; the gap is a bit under a day so a slightly early alarm doesn't skip a day.
+const UPDATE_MIN_GAP_HOURS = 20;
 
 function newer(a, b) { // true if version a > version b ("1.10" > "1.9", "1.1" > "1.0")
   const pa = String(a).replace(/^v/i, "").split(".").map(Number);
@@ -563,12 +564,12 @@ async function syncBadge() {
   } catch (_) {}
 }
 
-// Looks at GitHub at most once every UPDATE_EVERY_DAYS (force: right after install or update).
+// Looks at GitHub at most once every UPDATE_MIN_GAP_HOURS (force: right after install or update).
 async function checkForUpdate(force = false) {
   try {
     if (!(await isEnabled())) return;
     const { updateCheckedAt } = await chrome.storage.local.get("updateCheckedAt");
-    if (!force && updateCheckedAt && Date.now() - updateCheckedAt < UPDATE_EVERY_DAYS * 864e5) return;
+    if (!force && updateCheckedAt && Date.now() - updateCheckedAt < UPDATE_MIN_GAP_HOURS * 36e5) return;
     const res = await fetch(RELEASES_API, {
       headers: { Accept: "application/vnd.github+json" },
       cache: "no-store",
@@ -599,7 +600,7 @@ async function setupAlarms() {
   const every = (await isOwner(cfg.flexRoll)) ? Math.max(1, Number(cfg.watchEvery) || STANDARD_EVERY) : STANDARD_EVERY;
   if (cfg.watchEnabled) chrome.alarms.create("check-marks", { periodInMinutes: every });
   if (!(await chrome.alarms.get("keep-alive"))) chrome.alarms.create("keep-alive", { delayInMinutes: 1, periodInMinutes: KEEPALIVE_MINUTES });
-  // Wakes once a day; checkForUpdate itself only goes to GitHub once a week. Older copies
+  // Wakes once a day; checkForUpdate goes to GitHub at most once a day. Older copies
   // made this alarm with a different period, so it is made again if it doesn't match.
   const up = await chrome.alarms.get("check-update");
   if (!up || up.periodInMinutes !== UPDATE_ALARM_MINUTES) {
