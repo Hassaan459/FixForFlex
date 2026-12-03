@@ -282,7 +282,9 @@
         if (focusLast && i === plan.length - 1) setTimeout(() => name.focus(), 0);
       });
       const plus = document.createElement("button");
-      plus.type = "button"; plus.className = "mw-plan-plus"; plus.textContent = "+";
+      plus.type = "button"; plus.className = "mw-plan-plus";
+      // Drawn, not typed: a "+" character sits off-centre in most fonts.
+      plus.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v14M1 8h14" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>';
       plus.title = "Add something still to come, like the Final or a Project";
       plus.setAttribute("aria-label", plus.title);
       plus.addEventListener("click", () => {
