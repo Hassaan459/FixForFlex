@@ -203,7 +203,8 @@
     };
     const update = () => {
       const t = calc();
-      show(t.changed ? t : null);
+      // While planning, the scaling box is there from the start; "Your total" only changes once you type.
+      show(t.changed ? t : mode === "plan" ? { ...t, idle: true } : null);
       reset.classList.toggle("mw-hide", !(mode && t.changed));
     };
 
@@ -494,8 +495,8 @@
     const showWhatIf = (t) => {
       lastT = t;
       showScale(t);
-      main.classList.toggle("mw-wi-total", !!t);
-      if (!t) { main.innerHTML = mainHtml; return; }
+      main.classList.toggle("mw-wi-total", !!t && !t.idle);
+      if (!t || t.idle) { main.innerHTML = mainHtml; return; }
       const f = (v) => (raw ? String(n2(v)) : fmt(v));
       const was = raw ? `${f(rawObt)} / ${f(rawOut)}` : gradedWeight ? `${fmt(earned)} / ${fmt(gradedWeight)}` : "no marks";
       if (t.plan) {
