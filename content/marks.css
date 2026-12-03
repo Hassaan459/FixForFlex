@@ -167,7 +167,7 @@ html.mw-theme .mw-stat-main.mw-wi-total .mw-k { color: var(--accent) !important;
 
 /* Scaling: sits where "Total weightage" was while planning. Additive and multiplicative side by side,
    each with its own grade centred right below its box */
-.mw-scale-cols { display: flex; gap: 14px; }
+.mw-scale-cols { display: flex; gap: 40px; }
 .mw-scale-in { display: flex; align-items: center; gap: 5px; height: 31px; }
 .mw-scale-op { width: 10px; text-align: center; font-size: 15px; font-weight: 700; color: var(--ink-3); }
 .mw-scale .mw-wi-input { width: 54px; height: 30px; font-size: 15px; text-align: center; }
