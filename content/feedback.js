@@ -83,7 +83,7 @@
         const n = fill(opt);
         bar.querySelectorAll(".ff-fill-btn").forEach((x) => x.classList.toggle("is-on", x === b));
         note.textContent = n
-          ? `${n} questions set to ${opt}.`
+          ? `${n} ${n === 1 ? "question" : "questions"} set to ${opt}.`
           : `No question on this form has "${opt}" as an answer.`;
       });
       bar.appendChild(b);

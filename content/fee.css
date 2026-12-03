@@ -88,6 +88,8 @@ html.mw-theme.mw-fee-details [id^="rowStdDetailHeaderRow_"] {
   background: var(--tint); border-bottom: 1px solid var(--rule-2); padding-top: 10px; padding-bottom: 9px;
 }
 html.mw-theme.mw-fee-details [id^="rowStdDetailHeaderRow_"] b { display: block; text-align: center; font-size: 13px; font-weight: 600; color: var(--ink-3) !important; }
+/* "Semester" sits over the semester names (past the expand button), not centred over the column */
+html.mw-theme.mw-fee-details [id^="rowStdDetailHeaderRow_"] > div:first-child b { text-align: left; padding-left: 40px; }
 html.mw-theme.mw-fee-details [id^="rowStdDetailHeader_"] > .row { padding-top: 10px; padding-bottom: 10px; }
 html.mw-theme.mw-fee-details [id^="rowStdDetailHeader_"] > .row:hover { background: var(--tint); }
 html.mw-theme.mw-fee-details [id^="rowStdDetailHeader_"] p {
@@ -192,6 +194,8 @@ html.mw-theme.mw-fee-details #sample_CollectionDetail thead th {
 html.mw-theme.mw-fee-details #sample_CollectionDetail td { font-size: 13.5px !important; padding: 11px 8px !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
 html.mw-theme.mw-fee-details #sample_CollectionDetail td:first-child, html.mw-theme.mw-fee-details #sample_CollectionDetail th:first-child { padding-left: 16px !important; }
 html.mw-theme.mw-fee-details #sample_CollectionDetail td:nth-child(4) { white-space: normal; }
+/* Description is text, so it reads from the left like the other text columns */
+html.mw-theme.mw-fee-details #sample_CollectionDetail td:nth-child(4), html.mw-theme.mw-fee-details #sample_CollectionDetail th:nth-child(4) { text-align: left !important; }
 html.mw-theme.mw-fee-details #sample_CollectionDetail td:nth-child(6) { font-weight: 600; }
 html.mw-theme.mw-fee-details #sample_CollectionDetail a.edit { color: var(--navy) !important; font-weight: 500 !important; text-underline-offset: 3px; cursor: pointer; }
 html.mw-theme.mw-fee-details #sample_CollectionDetail tbody tr:hover td { background: var(--tint) !important; }

@@ -41,7 +41,7 @@ html.mw-theme .content-registration .btn-brand, html.mw-theme .ls-card .btn-bran
 
 /* Instructions as a plain ruled list (built by registration.js) */
 html.mw-theme #instructionsCollapse { align-items: flex-start !important; }
-html.mw-theme #instructionsCollapse .m-alert__icon { padding-top: 16px !important; align-self: flex-start; }
+html.mw-theme #instructionsCollapse .m-alert__icon { padding-top: 14px !important; align-self: flex-start; vertical-align: top !important; }
 html.mw-theme #instructionsCollapse .m-alert__text.mw-reg-box { padding: 14px 18px 14px 14px !important; }
 html.mw-theme .mw-reg-rules { list-style: none; margin: 0; padding: 0; }
 html.mw-theme .mw-reg-rules li {
