@@ -136,3 +136,23 @@ html.mw-theme input.mw-wi-input:focus { border-color: var(--accent) !important; 
 html.mw-theme input.mw-wi-input.mw-wi-edited { border-color: var(--accent) !important; color: var(--accent) !important; }
 html.mw-theme input.mw-wi-input.mw-wi-over { border-color: var(--bad) !important; color: var(--bad) !important; }
 .mw-wi-cat .mw-of { min-width: 3.8em; }
+
+/* Grade Planner: the parts still to come, under the grand total figures */
+.mw-wi .mw-wi-plan-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.mw-plan { border-top: 1px solid var(--rule); padding: 12px 18px 14px; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.mw-plan-head, .mw-plan-row { display: grid; grid-template-columns: minmax(140px, 1.4fr) 120px minmax(150px, 1fr) 32px; align-items: center; gap: 12px; }
+.mw-plan-head { font-size: 12px; font-weight: 600; color: var(--ink-3); padding-bottom: 6px; }
+.mw-plan-row { padding: 5px 0; border-top: 1px solid var(--rule); }
+.mw-plan-name { font-weight: 600; color: var(--ink); }
+.mw-plan-exp { display: flex; align-items: baseline; gap: 6px; }
+.mw-plan .mw-wi-input { height: 28px; font-size: 14px; }
+.mw-plan .mw-plan-n { width: 100%; max-width: 200px; text-align: left; font-weight: 600; }
+.mw-plan-x { width: 28px; height: 28px; padding: 0; font-size: 17px; line-height: 1; cursor: pointer; background: none; border: 0; color: var(--ink-3); }
+.mw-plan-x:hover { color: var(--bad); }
+.mw-plan-add { margin-top: 8px; padding: 0; background: none; border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; color: var(--accent); }
+.mw-plan-add:hover { text-decoration: underline; }
+.mw-grade { display: inline-block; margin-left: 14px; padding: 2px 10px; font-size: .62em; vertical-align: middle; letter-spacing: 0;
+  border: 2px solid var(--accent); color: var(--accent); }
+html.mw-theme .mw-stat-main.mw-wi-total .mw-k { color: var(--accent) !important; }
+.mw-v-plan { white-space: nowrap; }
+.mw-grade { margin-left: 12px; padding: 1px 8px; font-size: .55em; }
