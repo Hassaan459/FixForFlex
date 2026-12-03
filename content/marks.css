@@ -107,8 +107,7 @@ html.mw-theme body .m-tabs-line .m-tabs__link, html.mw-theme body .nav-tabs .nav
 html.mw-theme body .m-tabs-line .m-tabs__link.active, html.mw-theme body .nav-tabs .nav-link.active { font-weight: 800 !important; }
 
 /* ===== What-if: section totals become boxes in their headers; the grand total follows ===== */
-.mw-wi { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--rule); padding: 10px 18px; font-size: 13px; }
-.mw-wi-help { flex: 1 1 auto; color: var(--ink-3); }
+.mw-wi { float: right; display: flex; gap: 8px; margin-top: -4px; font-size: 13px; }
 .mw-wi button {
   font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; height: 30px; padding: 0 14px;
   background: var(--paper); color: var(--ink); border: 1px solid var(--rule-2); border-radius: 0;
