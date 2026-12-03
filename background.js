@@ -221,11 +221,26 @@ function expectSignIn(kind, roll, pass) {
   return { reported, setTab: (id) => { p.tabId = id; setTab(id); } };
 }
 
-async function signedIn() {
-  try {
-    const res = await fetch(MARKS_PAGE, { credentials: "include", cache: "no-store" });
-    return res.ok && !/login/i.test(res.url);
-  } catch (_) { return false; }
+// Only the address FLEX ends up at matters, so the page itself isn't downloaded: the answer is
+// known as soon as the headers arrive.
+let lastSignedIn = null; // { at, promise }: the latest check, reused briefly by the sign-in page
+function signedIn() {
+  const promise = (async () => {
+    try {
+      const res = await fetch(MARKS_PAGE, { credentials: "include", cache: "no-store" });
+      const ok = res.ok && !/login/i.test(res.url);
+      try { res.body && res.body.cancel(); } catch (_) {}
+      return ok;
+    } catch (_) { return false; }
+  })();
+  lastSignedIn = { at: Date.now(), promise };
+  return promise;
+}
+// Reuses a "signed out" answer from the last few seconds (or a check still running); a
+// "signed in" one is always asked again, so a stale yes never stops a sign-in.
+async function signedInRecently(ms = 8000) {
+  if (lastSignedIn && Date.now() - lastSignedIn.at < ms && !(await lastSignedIn.promise)) return false;
+  return signedIn();
 }
 
 // Waits for autologin.js to report back, then for FLEX to accept the sign-in.
@@ -484,12 +499,12 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg && msg.type === "remember-check") {
     if (pending || !ours) return reply(null);
     (async () => {
-      const { on, creds } = await rememberState();
+      const [{ on, creds }, url, { rememberBlocked }] = await Promise.all([
+        rememberState(), homeUrl(), chrome.storage.local.get("rememberBlocked"),
+      ]);
       if (!on) return reply({ on: false });
-      const url = await homeUrl();
       if (await signedIn()) return reply({ on: true, signedIn: true, url });
       // Will content/autologin.js sign in on this page? Same rules as "remember-signin" below.
-      const { rememberBlocked } = await chrome.storage.local.get("rememberBlocked");
       const tried = Date.now() - (pageTries.get(sender.tab.id) || 0) < 120e3;
       reply({ on: true, signedIn: false, willSignIn: !!creds && !rememberBlocked && !tried, url });
     })().catch(() => reply(null));
@@ -499,14 +514,15 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (pending || !ours) return reply(null);
   const last = pageTries.get(sender.tab.id) || 0;
   if (Date.now() - last < 120e3) return reply(null);
-  rememberedSignIn().then(async (creds) => {
-    const { rememberBlocked } = await chrome.storage.local.get("rememberBlocked");
+  Promise.all([rememberedSignIn(), chrome.storage.local.get("rememberBlocked")]).then(async ([creds, { rememberBlocked }]) => {
     if (!creds || rememberBlocked) return reply(null);
     // Still signed in after all (signin-fast.js is taking you home): don't sign in a second time.
-    if (await signedIn()) return reply(null);
+    // signin-fast.js asked the same thing a moment ago as the page opened, so reuse that answer
+    // instead of asking FLEX again.
+    if (await signedInRecently()) return reply(null);
     pageTries.set(sender.tab.id, Date.now());
     reply(creds);
-  });
+  }).catch(() => reply(null));
   return true;
 });
 

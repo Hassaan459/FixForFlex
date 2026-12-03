@@ -18,7 +18,7 @@
   (document.body || document.documentElement).appendChild(cover);
   const uncover = () => { if (cover) { cover.remove(); cover = null; } };
   let answered = false;
-  setTimeout(() => { if (!answered) uncover(); }, 1500);
+  setTimeout(() => { if (!answered) uncover(); }, 5000);
 
   try {
     chrome.runtime.sendMessage({ type: "remember-check" }, (res) => {
