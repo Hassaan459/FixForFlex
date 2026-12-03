@@ -72,7 +72,8 @@ html.mw-theme .m-login .cf-turnstile { margin: 4px 0 18px; min-height: 65px; }
 /* ---------- Remember me / Forget password ---------- */
 html.mw-theme .m-login.m-login--1 .m-login__wrapper .m-login__form-sub,
 html.mw-theme .m-login .m-login__form-sub { display: flex; align-items: center; margin: 0 0 22px !important; }
-html.mw-theme .m-login .m-login__form-sub .col { padding: 0; }
+html.mw-theme .m-login .m-login__form-sub .col { padding: 0; display: flex; align-items: center; }
+html.mw-theme .m-login .m-login__form-sub .col.m--align-right { justify-content: flex-end; }
 html.mw-theme .m-login .m-login__form-sub .m-checkbox {
   display: inline-flex; align-items: center; gap: 9px; margin: 0; padding: 0 !important;
   color: var(--ink-2) !important; font-size: 14px !important; cursor: pointer; user-select: none;
@@ -94,7 +95,8 @@ html.mw-theme .m-login .m-checkbox > input:checked ~ span {
 html.mw-theme.mw-dark .m-login .m-checkbox > input:checked ~ span {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-5' fill='none' stroke='%23111111' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
 }
-html.mw-theme .m-login .m-login__form-sub .m-link { color: var(--navy) !important; font-size: 14px !important; }
+html.mw-theme .m-login .m-login__form-sub .m-link { color: var(--navy) !important; font-size: 14px !important; line-height: 16px; display: inline-block; }
+html.mw-theme .m-login .m-login__form-sub .m-checkbox { line-height: 16px; }
 html.mw-theme .m-login .m-login__form-sub .m-link:hover { text-decoration: underline; }
 html.mw-theme .m-login .m-link::after { display: none !important; }
 
@@ -145,7 +147,7 @@ html.mw-theme .m-login.m-login--1 .m-login__content .m-login__msg {
   color: var(--ink-2) !important; opacity: 1 !important; font-size: 15px !important; font-weight: 400 !important; line-height: 1.6; max-width: 460px; margin: 0 auto;
 }
 html.mw-theme .m-login.m-login--1 .m-login__content .m-login__msg a {
-  color: var(--navy) !important; font-size: inherit !important; font-weight: 600 !important; padding-left: 4px !important;
+  color: var(--navy) !important; font-size: inherit !important; font-weight: 600 !important; padding-left: 0 !important;
   text-decoration: underline !important; text-underline-offset: 3px; text-decoration-color: var(--rule-2) !important;
 }
 html.mw-theme .m-login.m-login--1 .m-login__content .m-login__msg a:hover { text-decoration-color: var(--navy) !important; }

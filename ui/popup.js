@@ -59,9 +59,16 @@ $("check").addEventListener("click", () => {
   b.textContent = "Checking…";
   chrome.runtime.sendMessage({ type: "check-now" }, () => {
     void chrome.runtime.lastError;
-    b.disabled = false;
-    b.textContent = "Check now";
+    // Say it finished (a change, if any, arrives as a notification), then go back to the button.
+    b.textContent = "Checked";
+    setTimeout(() => { b.disabled = false; b.textContent = "Check now"; }, 1400);
   });
+});
+
+// The switches have no visible label of their own; give screen readers and tooltips one.
+[["enabled", "Turn FixForFlex on or off"], ["watch", "Notifications"], ["dark", "Dark mode for this popup"]].forEach(([id, label]) => {
+  $(id).setAttribute("aria-label", label);
+  if (!$(id).closest(".switch").title) $(id).closest(".switch").title = label;
 });
 
 // ---- FLEX sign-in, shown only while notifications are on ----

@@ -95,5 +95,27 @@
     });
   }
 
+  // Course tabs: beside the title when they all fit on one line, otherwise as one row under it.
+  function placeTabs() {
+    const portlet = document.querySelector(".m-portlet--tabs");
+    const head = portlet && portlet.querySelector(":scope > .m-portlet__head");
+    const caption = head && head.querySelector(":scope > .m-portlet__head-caption");
+    const tools = head && head.querySelector(":scope > .m-portlet__head-tools");
+    const nav = tools && tools.querySelector(".nav");
+    if (!caption || !nav) return;
+    const fit = () => {
+      portlet.classList.remove("mw-tabs-below");
+      const gap = parseFloat(getComputedStyle(head).columnGap) || 0;
+      const pad = parseFloat(getComputedStyle(head).paddingLeft) + parseFloat(getComputedStyle(head).paddingRight);
+      // Width the tabs need on a single line
+      const need = [...nav.children].reduce((w, li) => w + li.getBoundingClientRect().width, 0);
+      const room = head.clientWidth - pad - caption.getBoundingClientRect().width - gap;
+      portlet.classList.toggle("mw-tabs-below", need > room + 1);
+    };
+    fit();
+    new ResizeObserver(fit).observe(head);
+  }
+
   run();
+  placeTabs();
 })();
