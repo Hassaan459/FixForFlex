@@ -106,34 +106,34 @@ html.mw-theme body .m-tabs-line .m-tabs__link, html.mw-theme body .nav-tabs .nav
 }
 html.mw-theme body .m-tabs-line .m-tabs__link.active, html.mw-theme body .nav-tabs .nav-link.active { font-weight: 800 !important; }
 
-/* ===== What-if: absolute grade line under the grand total, editable marks in each section ===== */
-.mw-wi { border-top: 1px solid var(--rule); padding: 12px 18px 14px; font-variant-numeric: tabular-nums; }
-.mw-wi-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; }
-.mw-wi-k { font-size: 12.5px; font-weight: 600; color: var(--ink-3); }
-.mw-wi-main b { font-size: 20px; font-weight: 800; color: var(--ink); }
-.mw-wi-pct { margin-left: 8px; font-size: 14px; font-weight: 600; color: var(--ink-2); }
-.mw-wi-note { font-size: 13px; color: var(--ink-3); }
-.mw-wi-active .mw-wi-main b { color: var(--accent) !important; }
-html.mw-theme .mw-wi-k { font-family: var(--serif) !important; }
-html.mw-theme .mw-wi-main b { font-family: var(--serif) !important; }
+/* ===== What-if: section totals become boxes in their headers; the grand total follows ===== */
+.mw-wi { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--rule); padding: 10px 18px; font-size: 13px; }
+.mw-wi-help { flex: 1 1 auto; color: var(--ink-3); }
 .mw-wi button {
   font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; height: 30px; padding: 0 14px;
   background: var(--paper); color: var(--ink); border: 1px solid var(--rule-2); border-radius: 0;
 }
 .mw-wi button:hover { border-color: var(--ink-3); }
-.mw-wi .mw-wi-btn { margin-left: auto; }
 .mw-wi .mw-wi-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
-.mw-wi-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; font-size: 13px; color: var(--ink-2); }
-.mw-wi-help { flex: 1 1 auto; color: var(--ink-3); }
-.mw-wi-input {
-  width: 72px; height: 28px; padding: 0 8px; font: inherit; font-size: 13.5px; font-variant-numeric: tabular-nums;
-  background: var(--paper); color: var(--ink); border: 1px solid var(--rule-2); border-radius: 0; box-shadow: none; outline: 0;
-  -moz-appearance: textfield;
+html.mw-theme .card.mw-grand .mw-stat-main.mw-wi-total .mw-v { color: var(--accent); }
+html.mw-theme .mw-stat-main.mw-wi-total .mw-k { color: var(--accent) !important; }
+
+/* The box sits where the header's total was (the header's own total is hidden meanwhile) */
+html.mw-theme .card .card-header { position: relative; }
+.card.mw-wi-on > .card-header .mw-sum { visibility: hidden; }
+.mw-wi-cat {
+  position: absolute; right: 56px; top: 50%; transform: translateY(-50%); z-index: 2;
+  display: flex; align-items: baseline; gap: 6px; font-size: 15px; font-variant-numeric: tabular-nums;
 }
-.mw-wi-input { text-align: center; }
-html.mw-theme input.mw-wi-input:focus { border-color: var(--accent) !important; }
+html.mw-theme .mw-wi-cat, html.mw-theme .mw-wi-cat * { font-family: var(--sans) !important; }
+.mw-wi-input {
+  width: 76px; height: 30px; padding: 0 8px; text-align: right; font: inherit; font-size: 15px; font-weight: 600;
+  font-variant-numeric: tabular-nums; background: var(--paper); color: var(--ink); border: 1px solid var(--rule-2);
+  border-radius: 0; box-shadow: none; outline: 0; -moz-appearance: textfield;
+}
 .mw-wi-input::-webkit-inner-spin-button, .mw-wi-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.mw-wi-input::placeholder { color: var(--ink-3); }
-html.mw-theme input.mw-wi-input.mw-wi-edited { border-color: var(--accent) !important; color: var(--accent) !important; font-weight: 600; }
+.mw-wi-input::placeholder { color: var(--ink-3); font-weight: 400; }
+html.mw-theme input.mw-wi-input:focus { border-color: var(--accent) !important; }
+html.mw-theme input.mw-wi-input.mw-wi-edited { border-color: var(--accent) !important; color: var(--accent) !important; }
 html.mw-theme input.mw-wi-input.mw-wi-over { border-color: var(--bad) !important; color: var(--bad) !important; }
-.mw-sum.mw-wi-changed b { color: var(--accent) !important; }
+.mw-wi-cat .mw-of { min-width: 3.8em; }
