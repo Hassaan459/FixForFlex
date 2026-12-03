@@ -442,7 +442,42 @@
     grandTable.parentElement.insertBefore(stats, grandTable);
     // Grade Planner: "Your total" shows the planned total, and goes back after.
     const main = stats.querySelector(".mw-stat-main"), mainHtml = main.innerHTML;
+    // Scaling takes the place of "Total weightage" while planning: add marks and/or multiply, on the
+    // percentage out of 100, then the grade from FAST's absolute scale again.
+    const lastStat = stats.querySelector(".mw-stat:last-child");
+    let scaleEl = null, lastT = null;
+    const scaleBox = () => {
+      if (scaleEl) return scaleEl;
+      scaleEl = document.createElement("div");
+      scaleEl.className = "mw-stat mw-scale mw-hide";
+      scaleEl.innerHTML = `<div class="mw-k">Scaling</div>
+        <div class="mw-scale-in">
+          <label title="Marks added to everyone's total (out of 100)">+ <input type="number" step="any" class="mw-wi-input mw-scale-add" placeholder="0" aria-label="Add marks"></label>
+          <label title="Every total multiplied by this">\u00d7 <input type="number" step="any" min="0" class="mw-wi-input mw-scale-mul" placeholder="1" aria-label="Multiply by"></label>
+        </div>
+        <div class="mw-n mw-scale-out">&nbsp;</div>`;
+      scaleEl.querySelectorAll("input").forEach((i) => i.addEventListener("input", () => lastT && showWhatIf(lastT)));
+      lastStat.after(scaleEl);
+      return scaleEl;
+    };
+    const showScale = (t) => {
+      const on = !!(t && t.plan);
+      if (!on && !scaleEl) return;
+      const el = scaleBox();
+      el.classList.toggle("mw-hide", !on);
+      lastStat.classList.toggle("mw-hide", on);
+      if (!on) { el.querySelectorAll("input").forEach((i) => { i.value = ""; }); return; }
+      const add = num(el.querySelector(".mw-scale-add").value), mul = num(el.querySelector(".mw-scale-mul").value);
+      const out = el.querySelector(".mw-scale-out");
+      const p = t.plan;
+      if (!Number.isFinite(p.pct) || (!Number.isFinite(add) && !Number.isFinite(mul))) { out.innerHTML = "&nbsp;"; out.title = ""; return; }
+      const sp = Math.max(0, Math.min(100, p.pct * (Number.isFinite(mul) ? mul : 1) + (Number.isFinite(add) ? add : 0)));
+      out.innerHTML = `${sp.toFixed(1)}%${p.grade ? ` \u00b7 <b class="mw-scale-grade">${gradeFor(sp)}</b>` : ""}`;
+      out.title = p.grade ? `Your ${p.grade} becomes ${gradeFor(sp)} with this scaling` : "Plan everything up to 100 to see the scaled grade";
+    };
     const showWhatIf = (t) => {
+      lastT = t;
+      showScale(t);
       main.classList.toggle("mw-wi-total", !!t);
       if (!t) { main.innerHTML = mainHtml; return; }
       const f = (v) => (raw ? String(n2(v)) : fmt(v));
