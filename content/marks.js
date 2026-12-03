@@ -149,14 +149,21 @@
     }).filter((x) => x.out > 0);
     if (!items.length) return;
 
+    // The buttons sit on the course title line, at the right. What they do is in their tooltips.
     const bar = document.createElement("div");
     bar.className = "mw-wi";
     bar.innerHTML = `
-      <span class="mw-wi-help">Try what your section totals could become, and see your grand total.</span>
-      <button type="button" class="mw-wi-reset mw-hide">Reset</button>
-      <button type="button" class="mw-wi-btn" aria-pressed="false">What-if</button>`;
-    stats.after(bar);
-    const btn = bar.querySelector(".mw-wi-btn"), reset = bar.querySelector(".mw-wi-reset"), help = bar.querySelector(".mw-wi-help");
+      <button type="button" class="mw-wi-reset mw-hide" title="Put every section back to its real total">Reset</button>
+      <button type="button" class="mw-wi-btn" aria-pressed="false"></button>`;
+    const pane = stats.closest("div.tab-pane");
+    const title = pane && pane.querySelector("#accordion > h5, h5");
+    if (title) title.before(bar); else stats.after(bar);
+    const btn = bar.querySelector(".mw-wi-btn"), reset = bar.querySelector(".mw-wi-reset");
+    const label = () => {
+      btn.textContent = on ? "Done" : "What-if";
+      btn.title = on ? "Stop the what-if and show your real totals again"
+        : "Type your own totals into each section (e.g. Quiz 5 to 7) and see what your grand total would be";
+    };
     let on = false;
 
     const total = () => {
@@ -207,12 +214,11 @@
       head.appendChild(box);
     });
 
+    label();
     btn.addEventListener("click", () => {
       on = !on;
       btn.setAttribute("aria-pressed", String(on));
-      btn.textContent = on ? "Done" : "What-if";
-      help.textContent = on ? "Type a total into any section below. Leave it as is to keep the real one."
-        : "Try what your section totals could become, and see your grand total.";
+      label();
       boxes();
       update();
     });
