@@ -1,7 +1,9 @@
-**New in 1.1**
+**New in 1.2**
 
-- Marks: "best of" sections (for example best 7 of 11 quizzes) now show FLEX's own totals, so the section total and the grand total match FLEX exactly.
-- Checks for updates once a week and shows a **NEW** badge on the icon when one is out.
+- Marks: a **Grade Planner**. Type what-if marks into any section, add rows for the Final or Project, and see the grade you're heading for, with separate + and × boxes to try out scaling.
+- Marks: the grand-total class average is back and correct again.
+- Faster sign-in with **Remember me**.
+- Cleaner look across FLEX pages: better dark-mode text, alignment, spacing and hover states.
 
 **Install (Chrome or Edge)**
 
