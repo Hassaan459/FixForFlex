@@ -4,6 +4,7 @@
 - Marks: the grand-total class average is back and correct again.
 - Faster sign-in with **Remember me**.
 - Cleaner look across FLEX pages: better dark-mode text, alignment, spacing and hover states.
+- Checks for updates once a day instead of once a week.
 
 **Install (Chrome or Edge)**
 
@@ -15,6 +16,6 @@
 
 Open FLEX and the new look is there.
 
-**Update:** once a week FixForFlex checks GitHub for a new version; when there is one, its icon shows **NEW** and the popup has a download link. Download the new zip, unzip it over the old folder, then click reload on FixForFlex in `chrome://extensions`. Your settings are kept.
+**Update:** once a day FixForFlex checks GitHub for a new version; when there is one, its icon shows **NEW** and the popup has a download link. Download the new zip, unzip it over the old folder, then click reload on FixForFlex in `chrome://extensions`. Your settings are kept.
 
 Unofficial, not made by FAST.
