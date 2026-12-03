@@ -10,7 +10,7 @@
 :root {
   --paper: #ffffff; --desk: #eceef1; --ink: #141a24; --ink-2: #3a4351; --ink-3: #626b79;
   --rule: #d7dbe1; --rule-2: #a9b0bb; --tint: #f2f4f7; --bad: #9b2c2c;
-  --accent: #00ADEF; --on-accent: #ffffff;
+  --accent: #00ADEF; --on-accent: #0b1a26;
   --shadow: 0 2px 4px rgba(15,25,45,.08), 0 10px 24px -8px rgba(15,25,45,.22);
   --bold: "FF Jakarta", "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
   --text: "FF Inter", "Inter", "Segoe UI", system-ui, sans-serif;
