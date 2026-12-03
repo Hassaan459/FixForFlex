@@ -35,20 +35,30 @@
     const pw = document.querySelector('input[name="password"]');
     const btn = document.getElementById("m_login_signin_submit");
     if (!user || !pw || !btn) return "form-not-found";
-    // FLEX sets up its roll-number mask on page load, which can clear the field: wait for it.
-    if (document.readyState !== "complete") await new Promise((r) => window.addEventListener("load", r, { once: true }));
-    await new Promise((r) => setTimeout(r, 300));
+    // Fill in straight away and wait for the Cloudflare check at the same time, instead of one
+    // after the other: the check runs while the rest of the page is still loading.
     set(user, roll);
     set(pw, pass);
+    const loaded = () => document.readyState === "complete";
+    let justLoaded = false;
+    if (!loaded()) window.addEventListener("load", () => { justLoaded = true; }, { once: true });
 
+    // The check's answer lands in a hidden field; look every 100 ms so Sign In is pressed the
+    // moment it's there. No field at all once the page has loaded means there is no check.
     const token = () => document.querySelector('[name="cf-turnstile-response"]');
-    for (let i = 0; i < 30; i++) {
+    const deadline = Date.now() + 30000;
+    while (Date.now() < deadline) {
       const t = token();
-      if (!t || t.value) break;
-      await new Promise((r) => setTimeout(r, 1000));
+      if (t ? t.value : loaded()) break;
+      await new Promise((r) => setTimeout(r, 100));
     }
     const t = token();
     if (t && !t.value) return "check-not-passed";
+    // FLEX sets up its roll-number mask on page load, which can clear the field: if the page has
+    // only just loaded, give its load handlers a moment, then fill the roll number again if needed.
+    if (!loaded()) await new Promise((r) => window.addEventListener("load", r, { once: true }));
+    if (justLoaded) await new Promise((r) => setTimeout(r, 50));
+    if (pw.value !== pass) set(pw, pass);
     if (user.value !== roll) set(user, roll);
     // Signing in for Remember me: keep the box ticked, or login.js would take it as "forget me".
     const remember = document.getElementById("remember");
