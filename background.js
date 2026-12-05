@@ -222,16 +222,18 @@ function expectSignIn(kind, roll, pass) {
 }
 
 // Only the address FLEX ends up at matters, so the page itself isn't downloaded: the answer is
-// known as soon as the headers arrive.
+// known as soon as the headers arrive. true: signed in. false: FLEX sent us to its sign-in page.
+// null: no clear answer (network error, or FLEX/Cloudflare answered with an error page), which
+// must never be taken as "signed out", or a working session gets a needless sign-in.
 let lastSignedIn = null; // { at, promise }: the latest check, reused briefly by the sign-in page
 function signedIn() {
   const promise = (async () => {
     try {
       const res = await fetch(MARKS_PAGE, { credentials: "include", cache: "no-store" });
-      const ok = res.ok && !/login/i.test(res.url);
+      const out = /login/i.test(res.url) ? false : res.ok ? true : null;
       try { res.body && res.body.cancel(); } catch (_) {}
-      return ok;
-    } catch (_) { return false; }
+      return out;
+    } catch (_) { return null; }
   })();
   lastSignedIn = { at: Date.now(), promise };
   return promise;
@@ -239,7 +241,7 @@ function signedIn() {
 // Reuses a "signed out" answer from the last few seconds (or a check still running); a
 // "signed in" one is always asked again, so a stale yes never stops a sign-in.
 async function signedInRecently(ms = 8000) {
-  if (lastSignedIn && Date.now() - lastSignedIn.at < ms && !(await lastSignedIn.promise)) return false;
+  if (lastSignedIn && Date.now() - lastSignedIn.at < ms && (await lastSignedIn.promise) === false) return false;
   return signedIn();
 }
 
@@ -474,10 +476,12 @@ async function keepAlive() {
   if (!on && !mwAlive) return; // not signed in on FLEX since the session last ended: nothing to keep
   busy = true;
   try {
-    if (await signedIn()) { // that page load was the keep-alive
+    const alive = await signedIn();
+    if (alive) { // that page load was the keep-alive
       if (!mwAlive) await chrome.storage.local.set({ mwAlive: true });
       return;
     }
+    if (alive === null) return; // no clear answer: try again next time
     if (mwAlive) await chrome.storage.local.set({ mwAlive: false }); // stop asking until the next sign-in
     if (!on || !creds) return; // no Remember me password: nothing to sign in again with
     if (await userOnFlex()) return; // FLEX's own page will sign you in (content/autologin.js)
@@ -514,10 +518,12 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         rememberState(), homeUrl(), chrome.storage.local.get("rememberBlocked"),
       ]);
       if (!on) return reply({ on: false });
-      if (await signedIn()) return reply({ on: true, signedIn: true, url });
+      // Not clearly signed out (an error page or a network blip) counts as signed in: going home
+      // costs nothing, and if FLEX does send the tab back here, signin-fast.js won't go home twice.
+      const alive = (await signedIn()) !== false;
       // Will content/autologin.js sign in on this page? Same rules as "remember-signin" below.
       const tried = Date.now() - (pageTries.get(sender.tab.id) || 0) < 120e3;
-      reply({ on: true, signedIn: false, willSignIn: !!creds && !rememberBlocked && !tried, url });
+      reply({ on: true, signedIn: alive, willSignIn: !!creds && !rememberBlocked && !tried, url });
     })().catch(() => reply(null));
     return true;
   }
@@ -530,7 +536,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     // Still signed in after all (signin-fast.js is taking you home): don't sign in a second time.
     // signin-fast.js asked the same thing a moment ago as the page opened, so reuse that answer
     // instead of asking FLEX again.
-    if (await signedInRecently()) return reply(null);
+    if ((await signedInRecently()) === true) return reply(null);
     pageTries.set(sender.tab.id, Date.now());
     reply(creds);
   }).catch(() => reply(null));

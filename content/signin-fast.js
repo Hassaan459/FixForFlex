@@ -24,7 +24,15 @@
     chrome.runtime.sendMessage({ type: "remember-check" }, (res) => {
       answered = true;
       if (chrome.runtime.lastError || !res || !res.on) return uncover();
-      if (res.signedIn && res.url) { location.replace(res.url); return; }
+      // Go home, but only once per tab in a short while: if FLEX sends the tab straight back to
+      // its sign-in page, the session really is gone, so sign in instead of going round in circles.
+      let wentHome = 0;
+      try { wentHome = +sessionStorage.getItem("mwWentHome") || 0; } catch (_) {}
+      if (res.signedIn && res.url && Date.now() - wentHome > 20000) {
+        try { sessionStorage.setItem("mwWentHome", String(Date.now())); } catch (_) {}
+        location.replace(res.url);
+        return;
+      }
       if (!res.willSignIn) return uncover(); // nothing saved to sign in with (or it failed before)
       if (cover) cover.classList.remove("mw-signing--quiet");
       // If this page turns out to have no sign-in form, there's nothing to cover.
