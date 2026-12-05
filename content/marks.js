@@ -76,11 +76,32 @@
       else { r.classEarned = 0; r.classWeight = 0; }
       r.fromFlex = true;
       foot.classList.add("mw-total-row");
+      addTotals(table, foot, col, r);
     }
     const coll = table.closest(".collapse");
     const btn = coll && document.querySelector(`[data-target="#${CSS.escape(coll.id)}"]`);
     tidyTable(table, btn ? txt(btn) : "");
     return r;
+  }
+
+  // Under FLEX's Total row: the class average in absolutes, and a "Marks" row with your marks
+  // and the class average added up (e.g. 207 / 400, class 266.60).
+  function addTotals(table, foot, col, r) {
+    const cells = foot.children;
+    const avgCell = foot.querySelector(".totalColAverageMarks") || (col.avg != null ? cells[col.avg] : null);
+    if (avgCell && !txt(avgCell) && r.classWeight) avgCell.textContent = fmt(r.classEarned);
+    if (!r.rawOut || table.querySelector(".mw-marks-row")) return;
+    const ths = table.querySelectorAll("thead tr > *").length;
+    if (cells.length !== ths) return; // FLEX's Total row doesn't line up with the columns
+    const row = foot.cloneNode(true);
+    row.className = "mw-marks-row";
+    [...row.children].forEach((td) => { td.className = td.classList.contains("mw-hide") ? "mw-hide" : ""; td.removeAttribute("id"); td.textContent = ""; });
+    const n = (v) => String(+v.toFixed(2));
+    row.children[0].textContent = "Marks";
+    row.children[col.obtained].textContent = n(r.rawObt);
+    row.children[col.total].textContent = n(r.rawOut);
+    if (col.avg != null && r.rawClassOut === r.rawOut) row.children[col.avg].textContent = n(r.rawClass);
+    foot.after(row);
   }
 
   const SHORT = [
@@ -548,7 +569,7 @@
   function gradeChart() {
     const panel = document.querySelector(".m-portlet");
     if (!panel || panel.querySelector(".mw-gc")) return;
-    const rows = GRADES.map(([min, g], i) => `<tr><td>${g}</td><td>${g === "F" ? "&lt; 50" : i ? `${min}–${GRADES[i - 1][0] - 1}` : `${min}+`}</td></tr>`).join("");
+    const rows = GRADES.map(([min, g], i) => `<tr><td>${g}</td><td>${g === "F" ? "\u2264 49" : i ? `${min}–${GRADES[i - 1][0] - 1}` : `\u2265 ${min}`}</td></tr>`).join("");
     const box = document.createElement("aside");
     box.className = "mw-gc";
     box.innerHTML = `<div class="mw-gc-title">Grade chart</div><table><tbody>${rows}</tbody></table>`;
