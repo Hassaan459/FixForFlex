@@ -105,8 +105,7 @@ html.mw-theme.ff-fb .m-content .form-group > label:empty { display: none; }
 
 /* ---------- Submit: the one action, bottom right under a rule ---------- */
 html.mw-theme.ff-fb .m-portlet .m-section.text-center:has(button[type="submit"]) {
-  display: flex !important; justify-content: flex-end; margin-top: 28px !important; padding-top: 24px !important;
-  border-top: 1px solid var(--rule-2) !important;
+  display: flex !important; justify-content: flex-end; margin-top: 24px !important; padding: 0 !important;
 }
 html.mw-theme.ff-fb .m-content button[type="submit"], html.mw-theme.ff-fb .m-content input[type="submit"] {
   display: inline-flex !important; align-items: center; justify-content: center; height: 42px; min-width: 140px; padding: 0 28px !important;
@@ -121,3 +120,14 @@ html.mw-theme.ff-fb .m-list-timeline__item::before, html.mw-theme.ff-fb .m-list-
 html.mw-theme.ff-fb .m-list-timeline__item:has(textarea) .form-group > label:not(:has(*)) { display: none !important; }
 html.mw-theme.ff-fb .m-list-timeline__item:has(textarea) > .m-list-timeline__text + .m-list-timeline__text { display: block !important; width: 100% !important; padding: 0 !important; margin: 0 !important; }
 .ff-fill-row { max-width: 798px; }
+
+/* The questions sit in their own box, like the sections on the Marks and Fee pages */
+html.mw-theme.ff-fb .m-portlet .m-list-timeline {
+  margin-top: 24px !important; padding: 4px 28px 24px !important;
+  border: 1px solid var(--rule) !important; border-radius: 2px; background: var(--paper) !important;
+  box-shadow: 0 2px 4px rgba(15,25,45,.08), 0 10px 24px -8px rgba(15,25,45,.22) !important;
+}
+html.mw-theme.mw-dark.ff-fb .m-portlet .m-list-timeline { box-shadow: 0 2px 4px rgba(0,0,0,.4), 0 10px 24px -8px rgba(0,0,0,.6) !important; }
+html.mw-theme.ff-fb .ff-fill { border-bottom: 0; padding-bottom: 0; }
+html.mw-theme.ff-fb .ff-item:has(+ .m-list-timeline__item:not(.ff-item)), html.mw-theme.ff-fb .ff-item:last-child { border-bottom-color: var(--rule) !important; }
+@media (max-width: 760px) { html.mw-theme.ff-fb .m-portlet .m-list-timeline { padding: 4px 16px 20px !important; } }

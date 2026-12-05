@@ -68,3 +68,28 @@ html.mw-theme .m-alert .ff-note-k { flex: 0 0 56px; white-space: nowrap; }
 html.mw-theme .m-alert .ff-note-act { margin: 10px 0 2px 66px; }
 html.mw-theme .m-alert .ff-note-act .btn { margin-left: 0 !important; }
 html.mw-theme .m-alert .ff-note-v { flex: 1; min-width: 0; }
+
+/* The table sits in its own box, like the sections on the Marks and Fee pages */
+html.mw-theme .m-portlet .m-section__content .table {
+  border: 1px solid var(--rule) !important; border-collapse: separate !important; border-spacing: 0; border-radius: 2px; overflow: hidden;
+  box-shadow: 0 2px 4px rgba(15,25,45,.08), 0 10px 24px -8px rgba(15,25,45,.22) !important; background: var(--paper) !important;
+}
+html.mw-theme.mw-dark .m-portlet .m-section__content .table { box-shadow: 0 2px 4px rgba(0,0,0,.4), 0 10px 24px -8px rgba(0,0,0,.6) !important; }
+html.mw-theme .m-portlet .m-section__content .table thead th { white-space: nowrap; }
+/* Only the course name wraps; every other column stays on one line */
+html.mw-theme .m-portlet .m-section__content .table td:not(.ff-rq-name) { white-space: nowrap; }
+html.mw-theme .m-portlet .m-section__content .table td.ff-rq-name { width: 100%; color: var(--ink) !important; font-weight: 500; }
+html.mw-theme .m-portlet .m-section__content .table td, html.mw-theme .m-portlet .m-section__content .table th { padding-top: 13px !important; padding-bottom: 13px !important; }
+html.mw-theme .m-portlet .m-section__content .table tbody tr:hover td { background: var(--tint) !important; }
+/* Button column (Give Feedback): right-aligned, header too, one even button per row */
+html.mw-theme .m-portlet .m-section__content .table .ff-rq-act { text-align: right !important; padding-right: 18px !important; }
+html.mw-theme .m-portlet .m-section__content .table td.ff-rq-act :is(.btn, a.btn, button, input[type="button"]) {
+  display: inline-flex !important; align-items: center; justify-content: center; height: 32px; min-width: 124px; margin: 0 !important; padding: 0 14px !important;
+  border: 1px solid var(--rule-2) !important; border-radius: 2px !important; background: var(--paper) !important;
+  color: var(--ink) !important; font: 600 13px/1 var(--sans) !important; white-space: nowrap; box-shadow: none !important; text-decoration: none !important;
+  transition: border-color .12s, background .12s, color .12s;
+}
+html.mw-theme .m-portlet .m-section__content .table td.ff-rq-act :is(.btn, a.btn, button, input[type="button"]):hover {
+  background: var(--accent) !important; border-color: var(--accent) !important; color: #111 !important; filter: none;
+}
+html.mw-theme .m-portlet .m-section__content .table td.ff-rq-act .btn * { color: inherit !important; }

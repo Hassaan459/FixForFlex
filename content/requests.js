@@ -54,8 +54,15 @@
     heads.forEach((th, i) => {
       if (/^(credits?|section|grade)$/.test(name(th))) { numCols.add(i); th.classList.add("ff-rq-num"); }
       if (th.querySelector('input[type="checkbox"]')) { checkCol.add(i); th.classList.add("ff-rq-check"); }
-      if (name(th) === "status") statusCol = i;
+      if (name(th) === "status") { statusCol = i; th.classList.add("ff-rq-status"); }
+      if (/course\s*(name|title)|^title$/.test(name(th))) th.classList.add("ff-rq-name");
     });
+    // A column whose cells hold a button (Give Feedback, Upload): right-aligned, header too
+    const actCol = new Set();
+    heads.forEach((th, i) => {
+      if ([...table.querySelectorAll("tbody tr")].some((tr) => [...tr.children].filter((c) => c.textContent.trim()).length > 1 && tr.children[i] && tr.children[i].querySelector(".btn, a.btn, button, input[type='button']") && !tr.children[i].querySelector('input[type="checkbox"]'))) { actCol.add(i); th.classList.add("ff-rq-act"); }
+    });
+    const nameCol = heads.findIndex((th) => th.classList.contains("ff-rq-name"));
 
     const rows = [...table.querySelectorAll("tbody tr")];
     for (const tr of rows) {
@@ -65,6 +72,9 @@
       cells.forEach((td, i) => {
         if (numCols.has(i)) td.classList.add("ff-rq-num");
         if (checkCol.has(i)) td.classList.add("ff-rq-check");
+        if (actCol.has(i)) td.classList.add("ff-rq-act");
+        if (i === nameCol) td.classList.add("ff-rq-name");
+        if (i === statusCol) td.classList.add("ff-rq-status");
       });
       const st = cells[statusCol];
       if (st) {
