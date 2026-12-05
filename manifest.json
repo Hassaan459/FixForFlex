@@ -44,6 +44,14 @@
       "matches": [
         "https://flexstudent.nu.edu.pk/*"
       ]
+    },
+    {
+      "resources": [
+        "ui/go.html"
+      ],
+      "matches": [
+        "https://flexstudent.nu.edu.pk/*"
+      ]
     }
   ]
 }
