@@ -175,3 +175,22 @@ html.mw-theme .mw-stat-main.mw-wi-total .mw-k { color: var(--accent) !important;
 .mw-scale-grade { font-size: 16px; font-weight: 800; color: var(--accent); }
 html.mw-theme .mw-stats .mw-minmax .mw-v { white-space: nowrap; }
 .mw-grade.mw-grade-pred { border-style: dashed; }
+
+/* Grade chart: a small box beside the marks panel, each grade and its percentage */
+.m-portlet.mw-gc-host { position: relative; overflow: visible !important; }
+.mw-gc {
+  position: absolute; top: 0; right: calc(100% + 16px); width: 128px; padding: 12px 14px 10px;
+  background: var(--paper); border: 1px solid var(--rule); font-size: 13px; font-variant-numeric: tabular-nums;
+}
+html.mw-theme.mw-dark .mw-gc { box-shadow: 0 0 0 1px rgba(255,255,255,.05); }
+.mw-gc-title { font-size: 12.5px; font-weight: 600; color: var(--ink-3); margin-bottom: 6px; }
+.mw-gc table { width: 100%; border-collapse: collapse; }
+html.mw-theme .mw-gc td { padding: 3px 0 !important; border: 0 !important; background: none !important; color: var(--ink-2) !important; }
+html.mw-theme .mw-gc td:first-child { font-weight: 700; color: var(--ink) !important; }
+html.mw-theme .mw-gc td:last-child { text-align: right; }
+/* No room beside the panel: a narrow box at the top of it instead */
+.mw-gc.mw-gc-in { position: static; width: auto; margin: 0 0 16px; }
+.mw-gc.mw-gc-in table, .mw-gc.mw-gc-in tbody { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.mw-gc.mw-gc-in tr { display: flex; gap: 6px; }
+.mw-gc[hidden] { display: none !important; }
+.mw-wi .mw-gc-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
