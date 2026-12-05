@@ -1,6 +1,6 @@
 // Older semesters on the Marks page. FLEX's semester list only shows the last few terms, but FLEX
 // still serves marks for any term at /Student/StudentMarks?semid=YYYYT (T: 1 Spring, 2 Summer, 3 Fall).
-// This adds the terms FLEX leaves out to the bottom of its own list, under "Older semesters".
+// This adds the terms FLEX leaves out to the bottom of its own list.
 (() => {
   "use strict";
 
@@ -40,20 +40,21 @@
     // list say what is really on screen.
     const current = new URLSearchParams(location.search).get("semid");
 
-    const group = document.createElement("optgroup");
-    group.label = "Older semesters";
+    // The older terms go straight under FLEX's own, as plain entries with no heading.
+    let added = [];
     const fill = (list) => {
       const ids = list.map((x) => x.id);
       if (current && !listed.includes(current) && !ids.includes(current)) ids.unshift(current);
-      group.replaceChildren(...ids.map((id) => {
+      added.forEach((o) => o.remove());
+      added = ids.map((id) => {
         const o = document.createElement("option");
         o.value = id;
         o.textContent = label(id);
         const hit = list.find((x) => x.id === id);
         if (hit) o.title = hit.courses.join(", ");
         return o;
-      }));
-      if (ids.length && !group.parentNode) sel.appendChild(group);
+      });
+      sel.append(...added);
       if (current && (listed.includes(current) || ids.includes(current))) sel.value = current;
     };
     fill([]);
@@ -62,7 +63,7 @@
     // Same when the page itself came from a ?semid= link, since the post would keep that stale link.
     // Capture phase runs before FLEX's own handler on the list, so that handler never fires.
     document.addEventListener("change", (e) => {
-      if (e.target !== sel || !(current || group.contains(sel.selectedOptions[0]))) return;
+      if (e.target !== sel || !(current || added.includes(sel.selectedOptions[0]))) return;
       e.stopImmediatePropagation();
       location.href = `/Student/StudentMarks?semid=${sel.value}`;
     }, true);
