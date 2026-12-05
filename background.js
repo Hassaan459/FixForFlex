@@ -315,8 +315,8 @@ async function signInWindow(roll, pass, minimized) {
   const { reported, setTab } = expectSignIn("tab", roll, pass);
   try {
     win = await chrome.windows.create(minimized
-      ? { url: LOGIN_URL, type: "popup", state: "minimized" }
-      : { url: LOGIN_URL, type: "popup", focused: true, width: 420, height: 560, left: 20, top: 20 });
+      ? { url: LOGIN_URL + "?ffx=1", type: "popup", state: "minimized" }
+      : { url: LOGIN_URL + "?ffx=1", type: "popup", focused: true, width: 420, height: 560, left: 20, top: 20 });
   } catch (_) { pending = null; return "error"; }
   try {
     setTab(win.tabs[0].id);
@@ -551,28 +551,42 @@ async function homeUrl() {
 
 chrome.tabs.onRemoved.addListener((id) => pageTries.delete(id));
 
-// The bare site address (a fresh link, typing flexstudent.nu.edu.pk) is sent by FLEX to its sign-in
-// page, and loading that page ends the session, so by the time signin-fast.js asks, you really are
-// signed out. While the session is known to be alive (mwAlive), that address goes straight to the
-// home page instead, before FLEX sees it. Only the bare address: if the session has ended after
-// all, FLEX sends the home page on to /Login, which this rule leaves alone, so it can't loop.
+// Loading FLEX's sign-in page ends the session on FLEX's side, and the bare site address (a fresh
+// link, a bookmark, typing flexstudent.nu.edu.pk) is sent there too. So by the time signin-fast.js
+// could ask, you really are signed out. While the session is known to be alive (mwAlive), those
+// addresses open ui/go.html instead, before FLEX sees them: it asks here whether you are still
+// signed in and goes to the home page if so, else to /Login?ffx=1, the normal sign-in page (the
+// query keeps this rule off it, so it can never loop).
 const HOME_RULE_ID = 4102;
 async function syncHomeRule() {
   try {
-    const [{ mwAlive }, url, on] = await Promise.all([chrome.storage.local.get("mwAlive"), homeUrl(), isEnabled()]);
+    const [{ mwAlive }, on] = await Promise.all([chrome.storage.local.get("mwAlive"), isEnabled()]);
     await chrome.declarativeNetRequest.updateSessionRules({
       removeRuleIds: [HOME_RULE_ID],
-      // (never a home address that is itself the bare address, which would redirect to itself)
-      addRules: on && mwAlive && !/^https:\/\/flexstudent\.nu\.edu\.pk\/?$/.test(url) ? [{
+      addRules: on && mwAlive ? [{
         id: HOME_RULE_ID,
         priority: 1,
-        action: { type: "redirect", redirect: { url } },
-        condition: { regexFilter: "^https?://flexstudent\\.nu\\.edu\\.pk/?$", resourceTypes: ["main_frame"] },
+        action: { type: "redirect", redirect: { extensionPath: "/ui/go.html" } },
+        condition: {
+          regexFilter: "^https?://flexstudent\\.nu\\.edu\\.pk/?(login/?)?$",
+          isUrlFilterCaseSensitive: false,
+          resourceTypes: ["main_frame"],
+        },
       }] : [],
     });
   } catch (_) {}
 }
 syncHomeRule();
+// From ui/go.html: where should FLEX open?
+chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+  if (!msg || msg.type !== "go-where") return;
+  (async () => {
+    const alive = await signedIn();
+    if (alive === false) await chrome.storage.local.set({ mwAlive: false });
+    reply(alive === false ? LOGIN_URL + "?ffx=1" : await homeUrl());
+  })().catch(() => reply(LOGIN_URL + "?ffx=1"));
+  return true;
+});
 
 // ---- Update notice ----
 // Unpacked installs never update themselves, so once a day look at the latest GitHub release
@@ -659,6 +673,7 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   }
   await syncContentScripts();
   await setupAlarms();
+  if ((await signedIn()) === true) await chrome.storage.local.set({ mwAlive: true });
   await checkForUpdate(true); // also clears the notice once this copy is the newest
   syncBadge();
 });
