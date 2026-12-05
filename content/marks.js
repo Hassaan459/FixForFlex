@@ -322,6 +322,102 @@
     }, true);
   }
 
+  // ---- Grade chart ----
+  // A "Grade chart" button next to the Grade Planner opens FAST's absolute grading chart under the totals:
+  // every grade with its marks range and grade points, and where you (and the class average) sit on it.
+  // While the Grade Planner is on, your planned/predicted percentage shows on it too.
+  const POINTS = { "A+": "4.00", A: "4.00", "A-": "3.67", "B+": "3.33", B: "3.00", "B-": "2.67", "C+": "2.33", C: "2.00", "C-": "1.67", "D+": "1.33", D: "1.00", F: "0.00" };
+  const CHART_KEY = "mwChartOpen";
+
+  function buildChart(pane, stats, pct, raw) {
+    const scale = GRADES.map(([min, g], i) => ({ g, min, max: i ? GRADES[i - 1][0] : 100 })).reverse(); // F first
+    const at = (p) => { // which cell, and how far across it (0..1)
+      const v = Math.max(0, Math.min(100, p));
+      const i = scale.findIndex((c, k) => v < c.max || k === scale.length - 1);
+      const c = scale[i], lo = c.g === "F" ? 40 : c.min; // F's cell shows 40-50, so a marker isn't squeezed at its left
+      return { i, x: Math.max(0, Math.min(1, (v - lo) / (c.max - lo))) };
+    };
+
+    let bar = pane.querySelector(".mw-wi");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.className = "mw-wi";
+      const title = pane.querySelector("#accordion > h5, h5");
+      if (title) title.before(bar); else stats.after(bar);
+    }
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "mw-gc-btn";
+    btn.textContent = "Grade chart";
+    bar.prepend(btn);
+
+    const box = document.createElement("div");
+    box.className = "mw-gc";
+    box.innerHTML = `
+      <div class="mw-gc-head"><span class="mw-k">Grade chart</span><span class="mw-gc-sub">FAST absolute scale${raw ? " · raw marks, as weightages aren't set yet" : ""}</span></div>
+      <div class="mw-gc-strip" role="table" aria-label="Grade chart">${scale.map((c) => `
+        <div class="mw-gc-cell" role="row" data-g="${c.g}">
+          <div class="mw-gc-g" role="cell">${c.g}</div>
+          <div class="mw-gc-r" role="cell">${c.g === "F" ? "below 50" : c.g === "A+" ? "90+" : `${c.min}–${c.max - 1}`}</div>
+          <div class="mw-gc-p" role="cell">${POINTS[c.g]}</div>
+          <div class="mw-gc-marks"></div>
+        </div>`).join("")}
+      </div>
+      <div class="mw-gc-note"></div>`;
+    stats.after(box);
+    const cells = [...box.querySelectorAll(".mw-gc-cell")];
+    const note = box.querySelector(".mw-gc-note");
+    const marks = { you: Number.isFinite(pct) ? pct : NaN, avg: NaN, plan: NaN };
+    const LABEL = { you: "You", avg: "Class avg", plan: "Planned" };
+
+    const draw = () => {
+      box.querySelectorAll(".mw-gc-mark").forEach((m) => m.remove());
+      cells.forEach((c) => c.classList.remove("mw-gc-on", "mw-gc-planned"));
+      ["avg", "plan", "you"].forEach((k) => {
+        if (!Number.isFinite(marks[k])) return;
+        const { i, x } = at(marks[k]);
+        const m = document.createElement("span");
+        m.className = `mw-gc-mark mw-gc-${k}`;
+        m.style.left = `${(x * 100).toFixed(1)}%`;
+        m.title = `${LABEL[k]}: ${marks[k].toFixed(1)}% (${gradeFor(marks[k])})`;
+        m.innerHTML = `<i></i><span>${LABEL[k]}</span>`;
+        cells[i].querySelector(".mw-gc-marks").appendChild(m);
+        if (k === "you") cells[i].classList.add("mw-gc-on");
+        if (k === "plan") cells[i].classList.add("mw-gc-planned");
+      });
+      const p = marks.you;
+      if (!Number.isFinite(p)) { note.textContent = "No marks yet. The chart will show where you stand once something is graded."; return; }
+      const g = gradeFor(p), idx = scale.findIndex((c) => c.g === g), next = scale[idx + 1];
+      const parts = [`At ${p.toFixed(1)}% so far you're on <b>${g}</b> (${POINTS[g]} points).`];
+      if (next) parts.push(`${(next.min - p).toFixed(1)}% more for ${next.g}.`);
+      if (Number.isFinite(marks.plan)) parts.push(`Planned: ${marks.plan.toFixed(1)}%, <b>${gradeFor(marks.plan)}</b>.`);
+      parts.push(`<span class="mw-gc-fine">Teachers who grade relatively set their own cut-offs, so treat this as a guide.</span>`);
+      note.innerHTML = parts.join(" ");
+    };
+
+    const set = (open) => {
+      box.classList.toggle("mw-hide", !open);
+      btn.setAttribute("aria-pressed", String(open));
+      btn.title = open ? "Hide the grade chart" : "Show FAST's grading chart: every grade's marks range and grade points, and where you stand";
+    };
+    let open = false;
+    try { open = localStorage.getItem(CHART_KEY) === "1"; } catch (_) {}
+    set(open);
+    btn.addEventListener("click", () => {
+      open = box.classList.contains("mw-hide");
+      set(open);
+      try { localStorage.setItem(CHART_KEY, open ? "1" : "0"); } catch (_) {}
+      // Same choice on every course tab.
+      document.querySelectorAll(".mw-gc").forEach((b) => b !== box && b._mwSet && b._mwSet(open));
+    });
+    box._mwSet = set;
+    draw();
+    return {
+      avg: (v) => { marks.avg = v; draw(); },
+      plan: (v) => { const n = Number.isFinite(v) ? v : NaN; if (n === marks.plan || (isNaN(n) && isNaN(marks.plan))) return; marks.plan = n; draw(); },
+    };
+  }
+
   async function fetchOfficial(courseId) {
     const semSel = document.getElementById("SemId");
     const semId = (semSel && semSel.value) || new URLSearchParams(location.search).get("semid");
@@ -487,8 +583,10 @@
       one(".mw-scale-add", (pct, v) => pct + v);
       one(".mw-scale-mul", (pct, v) => pct * v);
     };
+    let chart = null;
     const showWhatIf = (t) => {
       lastT = t;
+      if (chart) chart.plan(t && t.plan && !t.idle && t.plan.grade ? t.plan.pct : NaN);
       showScale(t);
       main.classList.toggle("mw-wi-total", !!t && !t.idle);
       if (!t) { main.innerHTML = mainHtml; return; }
@@ -508,6 +606,8 @@
         <div class="mw-n">Current: ${was}</div>`;
     };
     try { buildWhatIf(stats, cats, raw, showWhatIf); } catch (e) { console.warn("[Marks Watcher] what-if", e); }
+    try { chart = buildChart(pane, stats, raw ? (rawOut ? (rawObt / rawOut) * 100 : NaN) : pct, raw); } catch (e) { console.warn("[Marks Watcher] grade chart", e); }
+    if (chart) chart.avg(raw ? (rawClassOut ? (rawClass / rawClassOut) * 100 : NaN) : (gradedWeight ? (classAvg / gradedWeight) * 100 : NaN));
     const diffEl = stats.querySelector(".mw-avg .mw-n");
     const showDiff = (avg) => {
       if (raw || !Number.isFinite(avg) || !gradedWeight) return;
@@ -536,6 +636,7 @@
       if (!d) return;
       const set = (sel, v) => { if (Number.isFinite(v)) tbody.querySelector(sel).textContent = v.toFixed(2); };
       set(".mw-c-avg", d.CLASS_AVG);
+      if (chart && Number.isFinite(d.CLASS_AVG) && gradedWeight) chart.avg((d.CLASS_AVG / gradedWeight) * 100);
       showDiff(d.CLASS_AVG);
       set(".mw-c-min", d.CLASS_MIN);
       set(".mw-c-max", d.CLASS_MAX);
