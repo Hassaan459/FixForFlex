@@ -84,9 +84,7 @@
     return r;
   }
 
-  // In FLEX's Total row: the class average in absolutes. For Project, Sessional and Final the raw
-  // marks go in brackets too: Obtained "5.56 (207)", Out of "400", Class avg "6.39 (266.6)".
-  const RAW_SECTIONS = /project|sessional|final/i;
+  // In FLEX's Total row: the class average in absolutes.
   function addTotals(table, foot, col, r) {
     // FLEX's Total row can merge cells (colspan), so find the cell under each column by position.
     const byCol = [];
@@ -100,15 +98,6 @@
     const empty = (c) => c && !Number.isFinite(num(txt(c)));
     const avgCell = at(col.avg);
     if (empty(avgCell) && r.classWeight) avgCell.textContent = fmt(r.classEarned);
-    const coll = table.closest(".collapse");
-    const btn = coll && document.querySelector(`[data-target="#${CSS.escape(coll.id)}"]`);
-    if (!r.rawOut || !RAW_SECTIONS.test((btn ? txt(btn) : "") + " " + (coll ? coll.id : ""))) return;
-    const n = (v) => String(+v.toFixed(2));
-    const raw = (c, v) => { if (c && !c.querySelector(".mw-raw")) c.insertAdjacentHTML("beforeend", ` <span class="mw-raw">(${n(v)})</span>`); };
-    raw(at(col.obtained), r.rawObt);
-    const outCell = at(col.total);
-    if (empty(outCell)) outCell.textContent = n(r.rawOut);
-    if (r.rawClassOut === r.rawOut) raw(avgCell, r.rawClass);
   }
 
   const SHORT = [
@@ -153,7 +142,17 @@
     btn.querySelector(".mw-sec-name").textContent = name;
     const frac = r.unweighted ? NaN : (r.gradedWeight ? r.earned / r.gradedWeight : NaN);
     addPct(btn, frac);
+    // Project, Sessional and Final also show the marks added up, and the class average's.
+    if (!r.unweighted && r.rawOut && RAW_SECTIONS.test(name + " " + collapse.id)) {
+      const n = (v) => String(+v.toFixed(2));
+      const el = document.createElement("span");
+      el.className = "mw-rawsum";
+      el.textContent = `${n(r.rawObt)} / ${n(r.rawOut)} marks` + (r.rawClassOut === r.rawOut ? ` \u00b7 avg ${n(r.rawClass)}` : "");
+      const sum = btn.querySelector(".mw-sum");
+      sum.insertBefore(el, sum.querySelector(".mw-pct"));
+    }
   }
+  const RAW_SECTIONS = /project|sessional|final/i;
 
   // A plain percentage after the total; low scores get a warning tint.
   function addPct(btn, frac) {
