@@ -58,19 +58,62 @@
     return n;
   }
 
+  // Styling hooks. FLEX's markup isn't known, so this tags what it finds instead of rebuilding it:
+  // each question's own box gets .ff-q, each answer gets .ff-opt (a chip), or .ff-cell when the
+  // answers are table columns. Nothing is moved except a bare "radio + text" pair, which is wrapped
+  // in a <label> so the whole chip is clickable.
+  function tag(qs) {
+    document.documentElement.classList.add("ff-fb");
+    for (const group of qs) {
+      // The question's box: the smallest ancestor holding this group and no other group.
+      let box = group[0].parentElement;
+      while (box && box.parentElement && !group.every((r) => box.contains(r))) box = box.parentElement;
+      if (box && /^(TD|TH)$/.test(box.tagName)) box = box.closest("tr");
+      if (box && box.tagName === "TR" && box.closest("table")) box.closest("table").classList.add("ff-q-table");
+      const only = box && [...box.querySelectorAll('input[type="radio"]')].every((x) => x.name === group[0].name);
+      if (only && box !== document.body) box.classList.add("ff-q");
+
+      for (const r of group) {
+        if (r.dataset.ffOpt) continue;
+        r.dataset.ffOpt = "1";
+        const wrap = r.closest("label");
+        if (wrap && wrap.querySelectorAll('input[type="radio"]').length === 1) { wrap.classList.add("ff-opt"); continue; }
+        const td = r.closest("td, th");
+        if (td && td.querySelectorAll('input[type="radio"]').length === 1) { td.classList.add("ff-cell"); continue; }
+        let n = r.nextSibling;
+        while (n && n.nodeType === 3 && !norm(n.textContent)) n = n.nextSibling;
+        if (n && n.nodeType === 3 && !(r.id && document.querySelector(`label[for="${CSS.escape(r.id)}"]`))) {
+          const l = document.createElement("label");
+          l.className = "ff-opt";
+          r.before(l);
+          l.append(r, n);
+          continue;
+        }
+        if (r.id) {
+          const l = document.querySelector(`label[for="${CSS.escape(r.id)}"]`);
+          if (l) { l.classList.add("ff-opt-for"); continue; }
+        }
+      }
+    }
+  }
+
   function addBar() {
     if (document.querySelector(".ff-fill")) return true;
     const qs = questions();
     if (!qs.length) return false;
+    tag(qs);
     const first = qs[0][0];
     const host = first.form || first.closest(".m-portlet__body") || first.parentElement;
 
     const bar = document.createElement("div");
     bar.className = "ff-fill";
-    const label = document.createElement("span");
+    const label = document.createElement("div");
     label.className = "ff-fill-label";
     label.textContent = "Answer all with";
     bar.appendChild(label);
+    const row = document.createElement("div");
+    row.className = "ff-fill-row";
+    bar.appendChild(row);
     const note = document.createElement("span");
     note.className = "ff-fill-note";
 
@@ -86,7 +129,7 @@
           ? `${n} ${n === 1 ? "question" : "questions"} set to ${opt}.`
           : `No question on this form has "${opt}" as an answer.`;
       });
-      bar.appendChild(b);
+      row.appendChild(b);
     }
     bar.appendChild(note);
     host.insertBefore(bar, host.firstChild);
