@@ -1,85 +1,123 @@
 /* FixForFlex: the course feedback form (/Student/FeedBackQuestions). Uses the shared theme's variables.
-   feedback.js tags the form: .ff-q is one question's box, .ff-opt one answer (shown as a chip),
-   .ff-cell an answer that sits in its own table column. html.ff-fb is set once the form is found. */
+   FLEX builds the form as a Metronic timeline: .m-list-timeline__item per question, its text in
+   .m-list-timeline__text, and one <label class="m-radio"> per answer. feedback.js adds hooks:
+   .ff-item (one question), .ff-q (its answers), .ff-opt (one answer), html.ff-fb (form found). */
 
-/* ---------- "Answer all with" card ---------- */
+/* ---------- "Answer all with" toolbar, first thing inside the card ---------- */
 .ff-fill {
-  display: flex; flex-direction: column; gap: 10px;
-  margin: 0 0 28px; padding: 16px 18px 16px 20px;
-  background: var(--paper, #fff); color: var(--ink, #141a24);
-  border: 1px solid var(--rule, #d7dbe1); border-left: 3px solid var(--accent, #00ADEF); border-radius: 2px;
-  box-shadow: 0 2px 4px rgba(15,25,45,.08), 0 10px 24px -8px rgba(15,25,45,.22);
-  font-family: var(--sans, inherit);
+  display: flex; flex-direction: column; gap: 12px;
+  margin: 0 0 8px; padding: 0 0 24px;
+  border-bottom: 1px solid var(--rule-2, #a9b0bb);
+  color: var(--ink, #141a24); font-family: var(--sans, inherit);
 }
-html.mw-dark .ff-fill { box-shadow: 0 2px 4px rgba(0,0,0,.4), 0 10px 24px -8px rgba(0,0,0,.6); }
-.ff-fill-label { font-weight: 700; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3, #626b79); }
-.ff-fill-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.ff-fill-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.ff-fill-label { font-weight: 700; font-size: 12px; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3, #626b79); }
+.ff-fill-count { font-size: 13px; font-weight: 600; color: var(--ink-3, #626b79); font-variant-numeric: tabular-nums; }
+.ff-fill-count.is-done { color: var(--good, #2f6b3f); }
+.ff-fill-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; }
 .ff-fill-btn {
-  height: 34px; padding: 0 14px; border: 1px solid var(--rule-2, #a9b0bb); border-radius: 2px;
-  background: var(--paper, #fff); color: var(--ink-2, #3a4351); font: 600 13px/1 var(--sans, inherit); cursor: pointer;
-  transition: border-color .12s, color .12s, background .12s;
+  height: 40px; padding: 0 10px; margin: 0 0 0 -1px; border: 1px solid var(--rule-2, #a9b0bb); border-radius: 0;
+  background: var(--paper, #fff); color: var(--ink-2, #3a4351); font: 600 13.5px/1 var(--sans, inherit);
+  white-space: nowrap; cursor: pointer; position: relative; transition: background .12s, color .12s, border-color .12s;
 }
-.ff-fill-btn:hover { color: var(--ink, #141a24); border-color: var(--ink-2, #3a4351); }
-.ff-fill-btn.is-on { background: var(--accent, #00ADEF); border-color: var(--accent, #00ADEF); color: #111; }
+.ff-fill-btn:first-child { margin-left: 0; border-radius: 2px 0 0 2px; }
+.ff-fill-btn:last-child { border-radius: 0 2px 2px 0; }
+.ff-fill-btn:hover { background: var(--tint, #f2f4f7); color: var(--ink, #141a24); z-index: 1; }
+.ff-fill-btn.is-on { background: var(--accent, #00ADEF); border-color: var(--accent, #00ADEF); color: #111; z-index: 2; }
 .ff-fill-note { font-size: 13px; color: var(--ink-3, #626b79); }
 .ff-fill-note:empty { display: none; }
 
-/* ---------- The form ---------- */
-/* Questions as ruled rows, like the theme's tables */
-html.mw-theme.ff-fb .ff-q:not(tr) {
-  display: block; margin: 0 !important; padding: 18px 0 !important;
-  border: 0 !important; border-bottom: 1px solid var(--rule) !important; background: transparent !important;
-  color: var(--ink) !important; font-size: 15px; line-height: 1.5;
+/* ---------- FLEX's wrappers: no white inner panel, no timeline dots or line ---------- */
+html.mw-theme.ff-fb .m-portlet .m-demo, html.mw-theme.ff-fb .m-portlet .m-demo__preview,
+html.mw-theme.ff-fb .m-portlet .m-section, html.mw-theme.ff-fb .m-portlet .m-section__content {
+  background: transparent !important; border: 0 !important; padding: 0 !important; margin: 0 !important; box-shadow: none !important;
 }
-html.mw-theme.ff-fb .ff-q:not(tr):first-of-type { padding-top: 4px !important; }
-html.mw-theme.ff-fb .ff-q label:not(.ff-opt):not(.ff-opt-for), html.mw-theme.ff-fb .ff-q p, html.mw-theme.ff-fb .ff-q h4,
-html.mw-theme.ff-fb .ff-q h5, html.mw-theme.ff-fb .ff-q h6 { color: var(--ink) !important; font-weight: 600 !important; font-size: 15px !important; }
+html.mw-theme.ff-fb .m-portlet .m-section__heading:empty { display: none !important; }
+html.mw-theme.ff-fb .m-list-timeline__items::before { display: none !important; }
+html.mw-theme.ff-fb .m-list-timeline__badge { display: none !important; }
+html.mw-theme.ff-fb .m-list-timeline__items { counter-reset: ffq; padding: 0 !important; }
 
-/* Questions as table rows (one radio per column) */
-html.mw-theme.ff-fb .ff-q-table { width: 100% !important; border-collapse: collapse !important; }
-html.mw-theme.ff-fb .ff-q-table th { background: var(--tint) !important; color: var(--ink-2) !important; font-size: 12.5px !important; font-weight: 700 !important; vertical-align: bottom !important; }
-html.mw-theme.ff-fb .ff-q-table td, html.mw-theme.ff-fb .ff-q-table th { padding: 12px 10px !important; border-color: var(--rule) !important; }
-html.mw-theme.ff-fb tr.ff-q td { color: var(--ink) !important; vertical-align: middle !important; line-height: 1.45; }
-html.mw-theme.ff-fb tr.ff-q:hover td { background: var(--tint) !important; }
-html.mw-theme.ff-fb tr.ff-q td:not(.ff-cell) { text-align: left !important; min-width: 40px; }
-html.mw-theme.ff-fb tr.ff-q td:not(.ff-cell):not(:first-child) { min-width: 260px; }
-html.mw-theme.ff-fb .ff-q-table th { text-align: center !important; }
-html.mw-theme.ff-fb .ff-q-table th:nth-child(-n+2) { text-align: left !important; }
-html.mw-theme.ff-fb .ff-cell { width: 76px; text-align: center !important; cursor: pointer; }
-html.mw-theme.ff-fb .ff-cell:has(input:checked) { background: color-mix(in srgb, var(--accent) 16%, transparent) !important; }
-
-/* Answers as chips: the whole word is the button; the chosen one fills with the accent */
-html.mw-theme.ff-fb .ff-opt, html.mw-theme.ff-fb .ff-opt-for {
-  position: relative; display: inline-flex !important; align-items: center; gap: 0;
-  min-height: 34px; margin: 10px 8px 0 0 !important; padding: 0 14px !important;
-  border: 1px solid var(--rule-2) !important; border-radius: 2px !important; background: var(--paper) !important;
-  color: var(--ink-2) !important; font: 500 13.5px/1.2 var(--sans) !important; cursor: pointer; user-select: none;
-  transition: border-color .12s, color .12s, background .12s;
+/* ---------- One question: number, text, then a row of answers ---------- */
+html.mw-theme.ff-fb .ff-item {
+  display: block !important; width: auto !important; margin: 0 !important; padding: 22px 0 !important;
+  border-bottom: 1px solid var(--rule) !important; counter-increment: ffq;
 }
-html.mw-theme.ff-fb .ff-opt:hover, html.mw-theme.ff-fb .ff-opt-for:hover { border-color: var(--ink-2) !important; color: var(--ink) !important; }
-html.mw-theme.ff-fb .ff-opt input[type="radio"] { position: absolute !important; opacity: 0 !important; width: 1px; height: 1px; margin: 0 !important; pointer-events: none; }
-html.mw-theme.ff-fb .ff-opt > span:empty { display: none !important; } /* Metronic's fake radio circle */
-html.mw-theme.ff-fb .ff-opt:has(input:checked), html.mw-theme.ff-fb input:checked + .ff-opt-for {
-  background: var(--accent) !important; border-color: var(--accent) !important; color: #111 !important; font-weight: 600 !important;
+html.mw-theme.ff-fb .ff-item .row { display: block; margin: 0 !important; }
+html.mw-theme.ff-fb .ff-item .row > [class*="col-"] { padding: 0 !important; max-width: none; }
+html.mw-theme.ff-fb .ff-item .m-list-timeline__text {
+  display: flex !important; gap: 12px; align-items: baseline; width: auto !important; padding: 0 !important;
+  color: var(--ink) !important; font: 600 15.5px/1.5 var(--sans) !important; letter-spacing: -.003em;
 }
-html.mw-theme.ff-fb .ff-opt:has(input:focus-visible), html.mw-theme.ff-fb input:focus-visible + .ff-opt-for { outline: 2px solid var(--navy) !important; outline-offset: 2px; }
-html.mw-theme.ff-fb .ff-q .m-radio-inline, html.mw-theme.ff-fb .ff-q .m-radio-list { display: flex; flex-wrap: wrap; }
+html.mw-theme.ff-fb .ff-item .m-list-timeline__text::before {
+  content: counter(ffq, decimal-leading-zero); flex: 0 0 26px;
+  color: var(--ink-3); font: 600 13px/1.5 var(--sans); font-variant-numeric: tabular-nums;
+}
+html.mw-theme.ff-fb .ff-item:has(input:checked) .m-list-timeline__text::before { color: var(--accent); }
 
-/* Comments box and the Submit button */
-html.mw-theme.ff-fb .m-content form .form-group:not(.ff-q):has(textarea) { margin-top: 24px !important; }
-html.mw-theme.ff-fb .m-content form label:has(+ textarea), html.mw-theme.ff-fb .m-content form .form-group:has(textarea) > label {
-  display: block; margin-bottom: 8px !important; color: var(--ink) !important; font-weight: 600 !important; font-size: 15px !important;
+/* Answers: an evenly split segmented control under the question text */
+html.mw-theme.ff-fb .ff-q {
+  display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0;
+  margin: 14px 0 0 38px !important; padding: 0 !important; max-width: 760px;
+}
+html.mw-theme.ff-fb .ff-q .m-list-timeline__time { display: contents !important; }
+html.mw-theme.ff-fb .ff-opt {
+  position: relative; display: flex !important; align-items: center; justify-content: center;
+  height: 38px; margin: 0 0 0 -1px !important; padding: 0 8px !important;
+  border: 1px solid var(--rule-2) !important; border-radius: 0 !important; background: var(--paper) !important;
+  color: var(--ink-2) !important; font: 500 13.5px/1 var(--sans) !important; white-space: nowrap; text-align: center;
+  cursor: pointer; user-select: none; transition: background .12s, color .12s, border-color .12s;
+}
+html.mw-theme.ff-fb .ff-q .m-list-timeline__time:first-child .ff-opt { margin-left: 0 !important; border-radius: 2px 0 0 2px !important; }
+html.mw-theme.ff-fb .ff-q .m-list-timeline__time:last-child .ff-opt { border-radius: 0 2px 2px 0 !important; }
+html.mw-theme.ff-fb .ff-opt:hover { background: var(--tint) !important; color: var(--ink) !important; z-index: 1; }
+html.mw-theme.ff-fb .ff-opt input[type="radio"] { position: absolute !important; inset: 0; opacity: 0 !important; width: 100%; height: 100%; margin: 0 !important; z-index: -1; }
+html.mw-theme.ff-fb .ff-opt > span { display: none !important; } /* Metronic's fake radio circle */
+html.mw-theme.ff-fb .ff-opt:has(input:checked) {
+  background: var(--accent) !important; border-color: var(--accent) !important; color: #111 !important; font-weight: 700 !important; z-index: 2;
+}
+html.mw-theme.ff-fb .ff-opt:has(input:focus-visible) { outline: 2px solid var(--navy) !important; outline-offset: 2px; z-index: 3; }
+/* After a Submit with a question left blank, its number turns red */
+html.mw-theme.ff-fb .ff-item:has(input:user-invalid) .m-list-timeline__text::before { color: var(--bad); }
+
+/* Narrow screens: answers wrap into a 2-up grid */
+@media (max-width: 760px) {
+  .ff-fill-row, html.mw-theme.ff-fb .ff-q { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  html.mw-theme.ff-fb .ff-q { margin-left: 0 !important; }
+  .ff-fill-btn, html.mw-theme.ff-fb .ff-opt { margin: 0 !important; border-radius: 2px !important; }
+}
+
+/* ---------- The written question and its box ---------- */
+html.mw-theme.ff-fb .m-list-timeline__item:not(.ff-item):has(textarea) {
+  display: block !important; width: auto !important; margin: 0 !important; padding: 26px 0 4px !important; border: 0 !important;
+}
+html.mw-theme.ff-fb .m-list-timeline__item:not(.ff-item):has(textarea) > .m-list-timeline__text {
+  display: block !important; width: 100% !important; max-width: 100% !important; padding: 0 !important;
+  color: var(--ink) !important; font: 600 15.5px/1.5 var(--sans) !important;
 }
 html.mw-theme.ff-fb .m-content textarea {
-  box-sizing: border-box; width: 100% !important; max-width: 100%; min-height: 96px; padding: 10px 12px !important;
-  background: var(--paper) !important; color: var(--ink) !important; font: 400 14.5px/1.5 var(--sans) !important;
+  box-sizing: border-box; display: block; width: 100% !important; max-width: 100%; min-height: 110px; margin-top: 10px;
+  padding: 12px 14px !important; border: 1px solid var(--rule-2) !important; border-radius: 2px !important;
+  background: var(--paper) !important; color: var(--ink) !important; font: 400 14.5px/1.55 var(--sans) !important; resize: vertical;
 }
-html.mw-theme.ff-fb .m-content textarea:focus { border-color: var(--accent) !important; }
-html.mw-theme.ff-fb .m-content :is(button, input)[type="submit"], html.mw-theme.ff-fb .m-content form .btn.btn-primary,
-html.mw-theme.ff-fb .m-content form .btn.btn-success {
-  display: inline-flex; align-items: center; justify-content: center; height: 38px; margin-top: 22px; padding: 0 22px !important;
+html.mw-theme.ff-fb .m-content textarea:focus { border-color: var(--accent) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent) !important; }
+html.mw-theme.ff-fb .m-content .form-group { margin: 0 !important; }
+html.mw-theme.ff-fb .m-content .form-group > label:empty { display: none; }
+
+/* ---------- Submit: the one action, bottom right under a rule ---------- */
+html.mw-theme.ff-fb .m-portlet .m-section.text-center:has(button[type="submit"]) {
+  display: flex !important; justify-content: flex-end; margin-top: 28px !important; padding-top: 24px !important;
+  border-top: 1px solid var(--rule-2) !important;
+}
+html.mw-theme.ff-fb .m-content button[type="submit"], html.mw-theme.ff-fb .m-content input[type="submit"] {
+  display: inline-flex !important; align-items: center; justify-content: center; height: 42px; min-width: 140px; padding: 0 28px !important;
   background: var(--accent) !important; border: 1px solid var(--accent) !important; border-radius: 2px !important; color: #111 !important;
-  font: 700 14px/1 var(--sans) !important; box-shadow: 0 2px 4px rgba(0,0,0,.12), 0 8px 18px -8px rgba(0,0,0,.35) !important; cursor: pointer;
+  font: 700 14.5px/1 var(--sans) !important; letter-spacing: .01em;
+  box-shadow: 0 2px 4px rgba(0,0,0,.12), 0 8px 18px -8px rgba(0,0,0,.35) !important; cursor: pointer;
 }
-html.mw-theme.ff-fb .m-content :is(button, input)[type="submit"]:hover, html.mw-theme.ff-fb .m-content form .btn.btn-primary:hover { filter: brightness(1.06); }
-html.mw-theme.ff-fb input[type="radio"]:has(+ .ff-opt-for) { position: absolute !important; opacity: 0 !important; width: 1px; height: 1px; margin: 0 !important; }
+html.mw-theme.ff-fb .m-content button[type="submit"]:hover { filter: brightness(1.06); }
+html.mw-theme.ff-fb .m-content button[type="submit"] i:empty { display: none; }
+html.mw-theme.ff-fb .m-content button[type="submit"] span { color: inherit !important; }
+html.mw-theme.ff-fb .m-list-timeline__item::before, html.mw-theme.ff-fb .m-list-timeline__item::after { display: none !important; }
+html.mw-theme.ff-fb .m-list-timeline__item:has(textarea) .form-group > label:not(:has(*)) { display: none !important; }
+html.mw-theme.ff-fb .m-list-timeline__item:has(textarea) > .m-list-timeline__text + .m-list-timeline__text { display: block !important; width: 100% !important; padding: 0 !important; margin: 0 !important; }
+.ff-fill-row { max-width: 798px; }
