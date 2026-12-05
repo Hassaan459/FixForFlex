@@ -433,11 +433,14 @@ async function check(manual = false) {
 // that FLEX ends after a stretch with no page loads (it was gone ~30 minutes after signing in).
 // When you sign in on FLEX with Remember me ticked, content/login.js keeps that roll number and
 // password (mwRememberRoll, mwRememberPass), separate from the popup's notification sign-in.
-// While they are kept, FixForFlex:
-//  - loads a FLEX page every KEEPALIVE_MINUTES, which counts as activity and keeps the session going;
+// Every KEEPALIVE_MINUTES while Chrome is open, FixForFlex asks FLEX for a page (headers only),
+// which counts as activity and keeps the session going. That needs no password, so it runs for
+// anyone who signed in on FLEX, Remember me or not, until FLEX says the session is gone (mwAlive).
+// The popup's "Stay signed in" switch (stayAlive, on unless switched off) turns it off.
+// With Remember me's password kept, FixForFlex also:
 //  - signs in again out of sight if the session has ended anyway (Chrome closed, PC asleep);
 //  - signs you in on FLEX's sign-in page itself if you land there (content/autologin.js).
-// Unticking Remember me or pressing Logout on FLEX forgets the password and stops all of this.
+// Unticking Remember me or pressing Logout on FLEX forgets the password and stops the sign-ins.
 const KEEPALIVE_MINUTES = 5;
 
 async function rememberState() {
@@ -464,12 +467,19 @@ async function userOnFlex() {
 }
 
 async function keepAlive() {
-  const { on, creds } = await rememberState();
-  if (busy || !on || !(await isEnabled())) return;
+  const [{ on, creds }, { stayAlive, mwAlive }] = await Promise.all([
+    rememberState(), chrome.storage.local.get(["stayAlive", "mwAlive"]),
+  ]);
+  if (busy || stayAlive === false || !(await isEnabled())) return;
+  if (!on && !mwAlive) return; // not signed in on FLEX since the session last ended: nothing to keep
   busy = true;
   try {
-    if (await signedIn()) return; // that page load was the keep-alive
-    if (!creds) return; // signed in before the password was kept: nothing to sign in again with
+    if (await signedIn()) { // that page load was the keep-alive
+      if (!mwAlive) await chrome.storage.local.set({ mwAlive: true });
+      return;
+    }
+    if (mwAlive) await chrome.storage.local.set({ mwAlive: false }); // stop asking until the next sign-in
+    if (!on || !creds) return; // no Remember me password: nothing to sign in again with
     if (await userOnFlex()) return; // FLEX's own page will sign you in (content/autologin.js)
     const { rememberBlocked } = await chrome.storage.local.get("rememberBlocked");
     if (rememberBlocked) return; // that password failed before: wait for the next sign-in on FLEX
@@ -489,6 +499,7 @@ const pageTries = new Map(); // tabId -> time of last try
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg && msg.type === "flex-signed-in") {
     if (sender.tab) pageTries.delete(sender.tab.id);
+    chrome.storage.local.set({ mwAlive: true }); // a signed-in FLEX page: keep this session going
     if (typeof msg.home === "string" && msg.home.startsWith("https://flexstudent.nu.edu.pk/")) {
       chrome.storage.local.set({ mwHomeUrl: msg.home });
     }
