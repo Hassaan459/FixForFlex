@@ -71,13 +71,24 @@
       if (box && /^(TD|TH)$/.test(box.tagName)) box = box.closest("tr");
       if (box && box.tagName === "TR" && box.closest("table")) box.closest("table").classList.add("ff-q-table");
       const only = box && [...box.querySelectorAll('input[type="radio"]')].every((x) => x.name === group[0].name);
-      if (only && box !== document.body) box.classList.add("ff-q");
+      if (only && box !== document.body) {
+        box.classList.add("ff-q");
+        // The whole question (text + answers): FLEX's timeline item, else the box's parent.
+        const item = box.closest(".m-list-timeline__item") || box.parentElement;
+        if (item && item !== document.body) item.classList.add("ff-item");
+      }
 
       for (const r of group) {
         if (r.dataset.ffOpt) continue;
         r.dataset.ffOpt = "1";
         const wrap = r.closest("label");
-        if (wrap && wrap.querySelectorAll('input[type="radio"]').length === 1) { wrap.classList.add("ff-opt"); continue; }
+        if (wrap && wrap.querySelectorAll('input[type="radio"]').length === 1) {
+          wrap.classList.add("ff-opt");
+          // FLEX sets padding with an inline !important, which no stylesheet can override.
+          wrap.style.removeProperty("padding");
+          wrap.style.removeProperty("font-size");
+          continue;
+        }
         const td = r.closest("td, th");
         if (td && td.querySelectorAll('input[type="radio"]').length === 1) { td.classList.add("ff-cell"); continue; }
         let n = r.nextSibling;
@@ -103,14 +114,25 @@
     if (!qs.length) return false;
     tag(qs);
     const first = qs[0][0];
-    const host = first.form || first.closest(".m-portlet__body") || first.parentElement;
+    const host = first.closest(".m-portlet__body") || first.form || first.parentElement;
 
     const bar = document.createElement("div");
     bar.className = "ff-fill";
-    const label = document.createElement("div");
+    const head = document.createElement("div");
+    head.className = "ff-fill-head";
+    const label = document.createElement("span");
     label.className = "ff-fill-label";
     label.textContent = "Answer all with";
-    bar.appendChild(label);
+    const count = document.createElement("span");
+    count.className = "ff-fill-count";
+    head.append(label, count);
+    bar.appendChild(head);
+    const update = () => {
+      const all = questions();
+      const done = all.filter((g) => g.some((r) => r.checked)).length;
+      count.textContent = `${done} of ${all.length} answered`;
+      count.classList.toggle("is-done", done === all.length);
+    };
     const row = document.createElement("div");
     row.className = "ff-fill-row";
     bar.appendChild(row);
@@ -128,11 +150,14 @@
         note.textContent = n
           ? `${n} ${n === 1 ? "question" : "questions"} set to ${opt}.`
           : `No question on this form has "${opt}" as an answer.`;
+        update();
       });
       row.appendChild(b);
     }
     bar.appendChild(note);
     host.insertBefore(bar, host.firstChild);
+    document.addEventListener("change", (e) => { if (e.target && e.target.type === "radio") update(); });
+    update();
     return true;
   }
 
