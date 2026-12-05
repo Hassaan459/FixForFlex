@@ -175,3 +175,38 @@ html.mw-theme .mw-stat-main.mw-wi-total .mw-k { color: var(--accent) !important;
 .mw-scale-grade { font-size: 16px; font-weight: 800; color: var(--accent); }
 html.mw-theme .mw-stats .mw-minmax .mw-v { white-space: nowrap; }
 .mw-grade.mw-grade-pred { border-style: dashed; }
+
+/* ===== Grade chart: FAST's grading scale under the totals, with where you and the class sit ===== */
+.mw-wi .mw-gc-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.mw-gc { padding: 16px 0 18px; border-bottom: 1px solid var(--rule-2); }
+html.mw-theme .card.mw-grand .mw-gc { padding: 16px 18px 20px; border-top: 1px solid var(--rule); border-bottom: 0; }
+.mw-gc-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+.mw-gc-head .mw-k { margin: 0; }
+.mw-gc-sub { font-size: 12.5px; color: var(--ink-3); }
+.mw-gc-strip { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); border: 1px solid var(--rule); border-right: 0; }
+.mw-gc-cell { position: relative; padding: 8px 4px 46px; text-align: center; border-right: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
+.mw-gc-g { font-family: var(--serif) !important; font-size: 17px; font-weight: 800; color: var(--ink); line-height: 1.2; }
+.mw-gc-r { font-size: 12px; color: var(--ink-2); margin-top: 2px; white-space: nowrap; }
+.mw-gc-p { font-size: 11.5px; color: var(--ink-3); margin-top: 1px; }
+.mw-gc-cell[data-g="F"] .mw-gc-g { color: var(--bad); }
+.mw-gc-cell.mw-gc-planned { background: var(--tint); }
+.mw-gc-cell.mw-gc-on { background: var(--tint); box-shadow: inset 0 -3px 0 var(--accent); }
+.mw-gc-cell.mw-gc-on .mw-gc-g { color: var(--accent); }
+/* Markers along the foot of their grade's cell, at how far into its range the percentage is:
+   yours below a hairline, the class average and your planned grade above it */
+.mw-gc-marks { position: absolute; left: 8px; right: 8px; bottom: 6px; height: 34px; }
+.mw-gc-marks::before { content: ""; position: absolute; left: -8px; right: -8px; top: 50%; border-top: 1px dashed var(--rule); }
+.mw-gc-mark { position: absolute; top: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; }
+.mw-gc-mark i { width: 2px; height: 6px; background: currentColor; }
+.mw-gc-mark span { font-size: 10.5px; font-weight: 700; line-height: 1.15; white-space: nowrap; }
+.mw-gc-mark.mw-gc-avg, .mw-gc-mark.mw-gc-plan { top: auto; bottom: 50%; flex-direction: column-reverse; }
+.mw-gc-mark.mw-gc-you { color: var(--accent); z-index: 2; }
+.mw-gc-mark.mw-gc-avg { color: var(--ink-3); }
+.mw-gc-mark.mw-gc-plan { color: var(--ink); z-index: 1; }
+.mw-gc-note { margin-top: 12px; font-size: 13px; color: var(--ink-2); }
+.mw-gc-note b { color: var(--ink); }
+.mw-gc-fine { display: block; margin-top: 4px; font-size: 12px; color: var(--ink-3); }
+@media (max-width: 900px) {
+  .mw-gc-strip { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .mw-gc-cell:nth-child(-n+6) { border-bottom: 1px solid var(--rule); }
+}
