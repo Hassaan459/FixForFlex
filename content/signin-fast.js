@@ -14,7 +14,7 @@
   let cover = document.createElement("div");
   cover.className = "mw-signing mw-signing--quiet";
   cover.setAttribute("role", "status");
-  cover.innerHTML = '<div class="mw-signing-box"><span class="mw-signing-spin"></span><span>Signing you in…</span></div>';
+  ffxSetHTML(cover, '<div class="mw-signing-box"><span class="mw-signing-spin"></span><span>Signing you in…</span></div>');
   (document.body || document.documentElement).appendChild(cover);
   const uncover = () => { if (cover) { cover.remove(); cover = null; } };
   let answered = false;

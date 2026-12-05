@@ -31,7 +31,7 @@
     btn.className = "mw-mode-btn";
     const paint = () => {
       const dark = root.classList.contains("mw-dark");
-      btn.innerHTML = dark ? `${SUN}<span>Light</span>` : `${MOON}<span>Dark</span>`;
+      ffxSetHTML(btn, dark ? `${SUN}<span>Light</span>` : `${MOON}<span>Dark</span>`);
       btn.title = dark ? "Switch to light mode" : "Switch to dark mode";
     };
     btn.addEventListener("click", (e) => {

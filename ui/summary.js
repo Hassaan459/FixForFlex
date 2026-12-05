@@ -82,9 +82,9 @@ function semesterHTML(id, courses) {
 }
 
 function message(html) {
-  $("stats").innerHTML = "";
+  $("stats").replaceChildren();
   $("note").textContent = "";
-  $("content").innerHTML = `<div class="sheet msg">${html}</div>`;
+  ffxSetHTML($("content"), `<div class="sheet msg">${html}</div>`);
 }
 
 let busy = false;
@@ -136,13 +136,13 @@ async function load(force) {
 
     const overall = all.reduce((a, b) => a + b, 0) / all.length;
     const best = Math.max(...all), worst = Math.min(...all);
-    $("stats").innerHTML = [
+    ffxSetHTML($("stats"), [
       [sems, "semesters"], [all.length, "courses"],
       [`<span class="${low(overall)}">${fmt(overall)}%</span>`, "average across courses"],
       [`${fmt(best)}%`, "best course"],
       [`<span class="${low(worst)}">${fmt(worst)}%</span>`, "lowest course"],
-    ].map(([v, t]) => `<div class="sheet stat"><b>${v}</b><span>${t}</span></div>`).join("");
-    $("content").innerHTML = blocks;
+    ].map(([v, t]) => `<div class="sheet stat"><b>${v}</b><span>${t}</span></div>`).join(""));
+    ffxSetHTML($("content"), blocks);
     $("note").textContent = "Percentages are marks obtained out of the weightage published so far, so a course still in progress can move.";
   } catch (_) {
     message("Couldn't load your marks. Check your connection and that you are signed in to FLEX, then press Refresh.");
