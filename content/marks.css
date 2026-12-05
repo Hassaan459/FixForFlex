@@ -200,3 +200,9 @@ html.mw-theme .table .mw-raw { color: var(--ink-3) !important; font-weight: 500 
 /* Our own Total row, for sections FLEX gives none: styled like FLEX's */
 html.mw-theme .card .table tr.mw-own-total td { background: var(--tint) !important; border-top: 1px solid var(--rule-2) !important; border-bottom: 0 !important; font-weight: 700 !important; }
 html.mw-theme .card .table tr.mw-own-total td:first-child { color: var(--ink) !important; }
+
+/* "New" dots: marks that changed since you last opened the page (row, section header, course tab) */
+.mw-new-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent, #00adef); margin-left: 8px; vertical-align: middle; }
+html.mw-theme .m-tabs-line .m-tabs__link { position: relative; }
+html.mw-theme .m-tabs__link > .mw-new-dot { position: absolute; top: 8px; right: 2px; width: 6px; height: 6px; margin: 0; }
+html.mw-theme .card .table tr.mw-new-row td { background: color-mix(in srgb, var(--accent, #00adef) 8%, transparent) !important; }
