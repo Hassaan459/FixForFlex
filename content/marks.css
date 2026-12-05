@@ -192,3 +192,5 @@ html.mw-theme .mw-gc td:last-child { text-align: right; }
 .mw-gc.mw-gc-in { position: static; width: auto; margin: 0 0 16px; }
 .mw-gc.mw-gc-in table, .mw-gc.mw-gc-in tbody { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .mw-gc.mw-gc-in tr { display: flex; gap: 6px; }
+.mw-gc[hidden] { display: none !important; }
+.mw-wi .mw-gc-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
