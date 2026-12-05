@@ -8,7 +8,7 @@ Everything for the Chrome Web Store and Firefox Add-ons (AMO) listings. Zips are
 - Category: Chrome "Education" (or "Productivity > Tools"); Firefox "Other" plus "Productivity"
 - Language: English
 - Icon: `icons/icon128.png` (128x128)
-- Screenshots (1280x800): `store/screenshots/` (`1-promo.png` says "Free Chrome extension", so leave it out on Firefox)
+- Screenshots (1280x800): `store/screenshots/` (5 files, rendered from the current extension; use all 5 on both stores)
 - Small promo tile (Chrome, 440x280): `store/small-promo-440x280.png`
 
 ## Name
