@@ -595,8 +595,10 @@ async function setupAlarms() {
   if (!(await isEnabled())) {
     await chrome.alarms.clear("keep-alive");
     await chrome.alarms.clear("check-update");
+    await chrome.alarms.clear("check-datesheet");
     return;
   }
+  await dsSetupAlarm();
   const every = (await isOwner(cfg.flexRoll)) ? Math.max(1, Number(cfg.watchEvery) || STANDARD_EVERY) : STANDARD_EVERY;
   if (cfg.watchEnabled) chrome.alarms.create("check-marks", { periodInMinutes: every });
   if (!(await chrome.alarms.get("keep-alive"))) chrome.alarms.create("keep-alive", { delayInMinutes: 1, periodInMinutes: KEEPALIVE_MINUTES });
@@ -655,3 +657,6 @@ chrome.storage.onChanged.addListener((ch, area) => {
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   if (msg && msg.type === "check-now") { check(true).then(() => reply({ done: true })); return true; }
 });
+
+// Exam datesheet: finds it in the FAST Gmail and keeps your exams for FLEX's home page.
+importScripts("content/datesheet-sync.js");

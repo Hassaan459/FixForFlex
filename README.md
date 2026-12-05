@@ -9,6 +9,7 @@ A Chrome extension that cleans up the FAST-NU FLEX student portal. It's unoffici
 - One-click answers on course feedback forms (you still review and submit)
 - Credit hours and a fee estimate per semester on the Study Plan page
 - Optional notifications when your marks change, even while FLEX is closed
+- Your upcoming exams on the FLEX home page, as soon as a datesheet is emailed to your FAST account
 
 ## Install
 
@@ -33,6 +34,10 @@ Tick **Remember me** when you sign in to FLEX and you stay signed in. FixForFlex
 To get notifications, turn on Notifications in the toolbar popup and save your FLEX roll number and password there. FixForFlex then looks at your marks page every 30 minutes, even while FLEX is closed, and notifies you when something changes. With Notifications off, it sends none.
 
 FLEX signs you out after a while. With your roll number and password saved, FixForFlex signs back in on its own, out of sight: no window pops up (it only shows one if you pressed Check now and FLEX needs you to click Sign In yourself). They're stored only in this browser's extension storage and only ever typed into FLEX's own sign-in page.
+
+## Exam datesheet
+
+FixForFlex looks in your FAST Gmail for a datesheet email, opens the Google Sheet as your FAST account, and shows only your own exams on the FLEX home page. It works even if Chrome is signed in with a personal account, as long as your FAST account is also signed in to Google in this browser. It only reads unread mail; opening the email or the sheet yourself also works. Nothing leaves your browser.
 
 ## For developers
 

@@ -275,5 +275,29 @@ const FFX_CONTENT_SCRIPTS = [
     ],
     "runAt": "document_end",
     "allFrames": true
+  },
+  {
+    "id": "ffx-24",
+    "matches": [
+      "https://flexstudent.nu.edu.pk/*"
+    ],
+    "js": [
+      "content/exams.js"
+    ],
+    "css": [
+      "content/exams.css"
+    ],
+    "runAt": "document_end"
+  },
+  {
+    "id": "ffx-25",
+    "matches": [
+      "https://mail.google.com/*",
+      "https://docs.google.com/spreadsheets/*"
+    ],
+    "js": [
+      "content/datesheet-capture.js"
+    ],
+    "runAt": "document_idle"
   }
 ];

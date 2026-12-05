@@ -20,7 +20,10 @@
     "declarativeNetRequestWithHostAccess"
   ],
   "host_permissions": [
-    "https://flexstudent.nu.edu.pk/*"
+    "https://flexstudent.nu.edu.pk/*",
+    "https://mail.google.com/*",
+    "https://docs.google.com/*",
+    "https://*.googleusercontent.com/*"
   ],
   "background": {
     "service_worker": "background.js"
