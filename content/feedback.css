@@ -131,3 +131,5 @@ html.mw-theme.mw-dark.ff-fb .m-portlet .m-list-timeline { box-shadow: 0 2px 4px 
 html.mw-theme.ff-fb .ff-fill { border-bottom: 0; padding-bottom: 0; }
 html.mw-theme.ff-fb .ff-item:has(+ .m-list-timeline__item:not(.ff-item)), html.mw-theme.ff-fb .ff-item:last-child { border-bottom-color: var(--rule) !important; }
 @media (max-width: 760px) { html.mw-theme.ff-fb .m-portlet .m-list-timeline { padding: 4px 16px 20px !important; } }
+/* Metronic pads the label for an icon that isn't there, pushing "Submit" off centre */
+html.mw-theme.ff-fb .m-content button[type="submit"] span { display: inline !important; padding: 0 !important; margin: 0 !important; line-height: 1 !important; }
