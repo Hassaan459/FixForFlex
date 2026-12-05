@@ -1,4 +1,4 @@
-// FixForFlex toolbar popup: on/off, notifications (with the FLEX sign-in they use), Check now, feedback quick fill, dark mode, update notice.
+// FixForFlex toolbar popup: on/off, notifications (with the FLEX sign-in they use), Check now, feedback quick fill, stay signed in, dark mode, update notice.
 const $ = (id) => document.getElementById(id);
 $("version").textContent = "v" + chrome.runtime.getManifest().version;
 
@@ -65,8 +65,12 @@ $("check").addEventListener("click", () => {
   });
 });
 
+// ---- Stay signed in: background.js keeps FLEX's session from timing out (on unless switched off) ----
+chrome.storage.local.get("stayAlive", (st) => ($("stayAlive").checked = st.stayAlive !== false));
+$("stayAlive").addEventListener("change", () => chrome.storage.local.set({ stayAlive: $("stayAlive").checked }));
+
 // The switches have no visible label of their own; give screen readers and tooltips one.
-[["enabled", "Turn FixForFlex on or off"], ["watch", "Notifications"], ["dark", "Dark mode for this popup"]].forEach(([id, label]) => {
+[["enabled", "Turn FixForFlex on or off"], ["watch", "Notifications"], ["stayAlive", "Stay signed in"], ["dark", "Dark mode for this popup"]].forEach(([id, label]) => {
   $(id).setAttribute("aria-label", label);
   if (!$(id).closest(".switch").title) $(id).closest(".switch").title = label;
 });
