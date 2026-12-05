@@ -551,6 +551,29 @@ async function homeUrl() {
 
 chrome.tabs.onRemoved.addListener((id) => pageTries.delete(id));
 
+// The bare site address (a fresh link, typing flexstudent.nu.edu.pk) is sent by FLEX to its sign-in
+// page, and loading that page ends the session, so by the time signin-fast.js asks, you really are
+// signed out. While the session is known to be alive (mwAlive), that address goes straight to the
+// home page instead, before FLEX sees it. Only the bare address: if the session has ended after
+// all, FLEX sends the home page on to /Login, which this rule leaves alone, so it can't loop.
+const HOME_RULE_ID = 4102;
+async function syncHomeRule() {
+  try {
+    const [{ mwAlive }, url, on] = await Promise.all([chrome.storage.local.get("mwAlive"), homeUrl(), isEnabled()]);
+    await chrome.declarativeNetRequest.updateSessionRules({
+      removeRuleIds: [HOME_RULE_ID],
+      // (never a home address that is itself the bare address, which would redirect to itself)
+      addRules: on && mwAlive && !/^https:\/\/flexstudent\.nu\.edu\.pk\/?$/.test(url) ? [{
+        id: HOME_RULE_ID,
+        priority: 1,
+        action: { type: "redirect", redirect: { url } },
+        condition: { regexFilter: "^https?://flexstudent\\.nu\\.edu\\.pk/?$", resourceTypes: ["main_frame"] },
+      }] : [],
+    });
+  } catch (_) {}
+}
+syncHomeRule();
+
 // ---- Update notice ----
 // Unpacked installs never update themselves, so once a day look at the latest GitHub release
 // and remember it. When it is newer than this copy, the toolbar icon gets a "NEW" badge and the
@@ -652,6 +675,7 @@ chrome.storage.onChanged.addListener((ch, area) => {
     (async () => {
       await syncContentScripts();
       await setupAlarms();
+      await syncHomeRule();
       if (!(await isEnabled())) { pending = null; await closeOffscreen(); }
       else checkForUpdate();
       syncBadge();
@@ -660,6 +684,7 @@ chrome.storage.onChanged.addListener((ch, area) => {
     return;
   }
   if (ch.update) syncBadge();
+  if (ch.mwAlive || ch.mwHomeUrl) syncHomeRule();
   if (ch.watchEnabled || ch.watchEvery || ch.flexRoll) {
     setupAlarms();
     if (ch.watchEnabled && ch.watchEnabled.newValue === true && !ch.watchEnabled.oldValue) check(true);
