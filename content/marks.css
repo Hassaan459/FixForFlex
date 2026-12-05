@@ -194,3 +194,9 @@ html.mw-theme .mw-gc td:last-child { text-align: right; }
 .mw-gc.mw-gc-in tr { display: flex; gap: 6px; }
 .mw-gc[hidden] { display: none !important; }
 .mw-wi .mw-gc-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+
+/* Raw marks in brackets in the Total row of Project, Sessional and Final */
+html.mw-theme .table .mw-raw { color: var(--ink-3) !important; font-weight: 500 !important; }
+/* Our own Total row, for sections FLEX gives none: styled like FLEX's */
+html.mw-theme .card .table tr.mw-own-total td { background: var(--tint) !important; border-top: 1px solid var(--rule-2) !important; border-bottom: 0 !important; font-weight: 700 !important; }
+html.mw-theme .card .table tr.mw-own-total td:first-child { color: var(--ink) !important; }
