@@ -51,4 +51,6 @@ FLEX signs you out after a while. With your roll number and password saved, FixF
 
 To make a release, bump `version` in `manifest.json`, commit, then push a matching tag (`git tag v1.1 && git push origin v1.1`) or run the Release workflow from the Actions tab. GitHub Actions builds the zip and attaches it to the release. To build the zip locally, run `scripts\build-zip.ps1`.
 
+Store builds: `scripts\build-store.ps1` (Windows) or `bash scripts/build-store.sh` makes `dist/FixForFlex-chrome-<version>.zip` (Chrome Web Store) and `dist/FixForFlex-firefox-<version>.zip` (Firefox Add-ons). Listing text, permission justifications and screenshots are in `store/`, the privacy policy in `PRIVACY.md`. Store copies don't check GitHub for updates; the store updates them.
+
 Don't commit saved FLEX pages (`*.html`, `*_files/`). They contain personal student data, and `.gitignore` blocks them.
