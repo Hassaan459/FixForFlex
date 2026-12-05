@@ -631,14 +631,66 @@
     document.addEventListener("transitionend", fit, true);
   }
 
+  // "New" dots: marks that changed since you last opened this page get a dot on the row, the
+  // section header and the course tab. Only your own marks count (weight, obtained, out of), not
+  // class averages. What you saw is remembered per semester; the first visit marks nothing.
+  function snapshotMarks() {
+    const now = {}, rows = {};
+    document.querySelectorAll("div.tab-pane[id] table.sum_table").forEach((table) => {
+      const coll = table.closest(".collapse");
+      if (!coll || /Grand_Total/i.test(coll.id)) return;
+      const col = columnMap(table);
+      if (col.obtained == null) return;
+      table.querySelectorAll("tr.calculationrow").forEach((tr, i) => {
+        const c = tr.children;
+        const key = `${coll.id}|${i}`;
+        now[key] = [col.weight, col.obtained, col.total].map((j) => (j != null ? txt(c[j]) : "")).join("|");
+        rows[key] = tr;
+      });
+    });
+    return { now, rows };
+  }
+  function showNewMarks({ now, rows }) {
+    const sem = new URLSearchParams(location.search).get("semid") || (document.getElementById("SemId") || {}).value || "default";
+    chrome.storage.local.get("marksSeen", ({ marksSeen = {} }) => {
+      const before = marksSeen[sem];
+      if (before) {
+        const dot = (el, title) => {
+          if (!el || el.querySelector(":scope > .mw-new-dot")) return;
+          const d = document.createElement("span");
+          d.className = "mw-new-dot"; d.title = title;
+          el.appendChild(d);
+        };
+        for (const [key, val] of Object.entries(now)) {
+          if (before[key] === val) continue;
+          const obt = val.split("|")[1];
+          if (!obt || obt === "-") continue; // still not graded: nothing to see
+          const tr = rows[key];
+          tr.classList.add("mw-new-row");
+          dot(tr.children[0], "New since you last looked");
+          const coll = tr.closest(".collapse");
+          const btn = coll && document.querySelector(`[data-target="#${CSS.escape(coll.id)}"]`);
+          dot(btn && (btn.querySelector(".mw-sec-name") || btn), "New marks in this section");
+          const pane = tr.closest("div.tab-pane[id]");
+          dot(pane && document.querySelector(`.m-tabs__link[href$="#${CSS.escape(pane.id)}"]`), "New marks");
+        }
+      }
+      marksSeen[sem] = now;
+      chrome.storage.local.set({ marksSeen });
+    });
+  }
+
   function run() {
     if (document.documentElement.dataset.mwMarks) return;
     document.documentElement.dataset.mwMarks = "1";
+    let seen = null;
+    try { seen = snapshotMarks(); } catch (e) { console.warn("[Marks Watcher] new marks", e); }
     // One broken course must not stop the rest, so each step is guarded.
     document.querySelectorAll("div.tab-pane[id]").forEach((pane) => {
       try { fixCourse(pane); } catch (e) { console.warn("[Marks Watcher]", pane.id, e); }
     });
     try { gradeChart(); } catch (e) { console.warn("[Marks Watcher] grade chart", e); }
+    try { if (seen) showNewMarks(seen); } catch (e) { console.warn("[Marks Watcher] new marks", e); }
     // FLEX gives every course the same id="accordion", which made CL2001 close sections behind you.
     // We run all section toggles ourselves: independent, and animated.
     document.querySelectorAll("div.tab-pane[id] .card-header [data-target]").forEach((btn) => {
