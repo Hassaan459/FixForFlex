@@ -449,7 +449,6 @@ async function check(manual = false) {
 // Every KEEPALIVE_MINUTES while Chrome is open, FixForFlex asks FLEX for a page (headers only),
 // which counts as activity and keeps the session going. That needs no password, so it runs for
 // anyone who signed in on FLEX, Remember me or not, until FLEX says the session is gone (mwAlive).
-// The popup's "Stay signed in" switch (stayAlive, on unless switched off) turns it off.
 // With Remember me's password kept, FixForFlex also:
 //  - signs in again out of sight if the session has ended anyway (Chrome closed, PC asleep);
 //  - signs you in on FLEX's sign-in page itself if you land there (content/autologin.js).
@@ -480,10 +479,10 @@ async function userOnFlex() {
 }
 
 async function keepAlive() {
-  const [{ on, creds }, { stayAlive, mwAlive }] = await Promise.all([
-    rememberState(), chrome.storage.local.get(["stayAlive", "mwAlive"]),
+  const [{ on, creds }, { mwAlive }] = await Promise.all([
+    rememberState(), chrome.storage.local.get("mwAlive"),
   ]);
-  if (busy || stayAlive === false || !(await isEnabled())) return;
+  if (busy || !(await isEnabled())) return;
   if (!on && !mwAlive) return; // not signed in on FLEX since the session last ended: nothing to keep
   busy = true;
   try {
@@ -684,6 +683,7 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
       await chrome.storage.local.set({ watchEnabled: true, watchEvery: 1 });
     }
   }
+  chrome.storage.local.remove("stayAlive"); // the old "Stay signed in" switch; keep-alive always runs now
   await syncContentScripts();
   await setupAlarms();
   if ((await signedIn()) === true) await chrome.storage.local.set({ mwAlive: true, mwAliveAt: Date.now() });

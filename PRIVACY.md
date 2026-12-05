@@ -21,7 +21,7 @@ Your password is never shown, logged or sent anywhere except typed into FLEX's o
 FixForFlex only talks to FLEX itself (https://flexstudent.nu.edu.pk), the same way your browser does when you use FLEX:
 
 - It loads FLEX pages (for example your marks page) to show extra information and, if you turned it on, to check for new marks.
-- While you are signed in, it loads a FLEX page every 5 minutes so FLEX doesn't sign you out (turn **Stay signed in** off in the popup to stop this).
+- While you are signed in, it loads a FLEX page every 5 minutes so FLEX doesn't sign you out.
 - If your session has ended and you chose Remember me or saved your sign-in, it types your roll number and password into FLEX's sign-in page.
 
 It does not use analytics, ads, trackers or any third-party service, and it does not read any website other than FLEX.
