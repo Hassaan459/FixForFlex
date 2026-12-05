@@ -88,18 +88,26 @@
   // marks go in brackets too: Obtained "5.56 (207)", Out of "400", Class avg "6.39 (266.6)".
   const RAW_SECTIONS = /project|sessional|final/i;
   function addTotals(table, foot, col, r) {
-    const cells = foot.children;
-    const at = (cls, i) => foot.querySelector(cls) || (i != null && cells.length === table.querySelectorAll("thead tr > *").length ? cells[i] : null);
-    const avgCell = at(".totalColAverageMarks", col.avg);
-    if (avgCell && !txt(avgCell) && r.classWeight) avgCell.textContent = fmt(r.classEarned);
+    // FLEX's Total row can merge cells (colspan), so find the cell under each column by position.
+    const byCol = [];
+    let i = 0;
+    for (const td of foot.children) {
+      const span = Math.max(1, td.colSpan || 1);
+      if (span === 1) byCol[i] = td;
+      i += span;
+    }
+    const at = (idx) => (idx != null ? byCol[idx] || null : null);
+    const empty = (c) => c && !Number.isFinite(num(txt(c)));
+    const avgCell = at(col.avg);
+    if (empty(avgCell) && r.classWeight) avgCell.textContent = fmt(r.classEarned);
     const coll = table.closest(".collapse");
     const btn = coll && document.querySelector(`[data-target="#${CSS.escape(coll.id)}"]`);
     if (!r.rawOut || !RAW_SECTIONS.test((btn ? txt(btn) : "") + " " + (coll ? coll.id : ""))) return;
     const n = (v) => String(+v.toFixed(2));
     const raw = (c, v) => { if (c && !c.querySelector(".mw-raw")) c.insertAdjacentHTML("beforeend", ` <span class="mw-raw">(${n(v)})</span>`); };
-    raw(at(".totalColObtMarks", col.obtained), r.rawObt);
-    const outCell = at(".totalColGrandTotal", col.total);
-    if (outCell && !txt(outCell)) outCell.textContent = n(r.rawOut);
+    raw(at(col.obtained), r.rawObt);
+    const outCell = at(col.total);
+    if (empty(outCell)) outCell.textContent = n(r.rawOut);
     if (r.rawClassOut === r.rawOut) raw(avgCell, r.rawClass);
   }
 
