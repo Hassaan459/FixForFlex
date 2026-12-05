@@ -28,7 +28,7 @@ FixForFlex looks for a new version once a day (one anonymous request to GitHub, 
 
 ## Staying signed in
 
-While Chrome is open, FixForFlex asks FLEX for a page every 5 minutes so your session doesn't time out, whether or not you ticked Remember me. Turn **Stay signed in** off in the popup to stop it.
+While Chrome is open, FixForFlex asks FLEX for a page every 5 minutes so your session doesn't time out, whether or not you ticked Remember me.
 
 ## Remember me
 
