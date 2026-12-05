@@ -84,24 +84,23 @@
     return r;
   }
 
-  // Under FLEX's Total row: the class average in absolutes, and a "Marks" row with your marks
-  // and the class average added up (e.g. 207 / 400, class 266.60).
+  // In FLEX's Total row: the class average in absolutes. For Project, Sessional and Final the raw
+  // marks go in brackets too: Obtained "5.56 (207)", Out of "400", Class avg "6.39 (266.6)".
+  const RAW_SECTIONS = /project|sessional|final/i;
   function addTotals(table, foot, col, r) {
     const cells = foot.children;
-    const avgCell = foot.querySelector(".totalColAverageMarks") || (col.avg != null ? cells[col.avg] : null);
+    const at = (cls, i) => foot.querySelector(cls) || (i != null && cells.length === table.querySelectorAll("thead tr > *").length ? cells[i] : null);
+    const avgCell = at(".totalColAverageMarks", col.avg);
     if (avgCell && !txt(avgCell) && r.classWeight) avgCell.textContent = fmt(r.classEarned);
-    if (!r.rawOut || table.querySelector(".mw-marks-row")) return;
-    const ths = table.querySelectorAll("thead tr > *").length;
-    if (cells.length !== ths) return; // FLEX's Total row doesn't line up with the columns
-    const row = foot.cloneNode(true);
-    row.className = "mw-marks-row";
-    [...row.children].forEach((td) => { td.className = td.classList.contains("mw-hide") ? "mw-hide" : ""; td.removeAttribute("id"); td.textContent = ""; });
+    const coll = table.closest(".collapse");
+    const btn = coll && document.querySelector(`[data-target="#${CSS.escape(coll.id)}"]`);
+    if (!r.rawOut || !RAW_SECTIONS.test((btn ? txt(btn) : "") + " " + (coll ? coll.id : ""))) return;
     const n = (v) => String(+v.toFixed(2));
-    row.children[0].textContent = "Marks";
-    row.children[col.obtained].textContent = n(r.rawObt);
-    row.children[col.total].textContent = n(r.rawOut);
-    if (col.avg != null && r.rawClassOut === r.rawOut) row.children[col.avg].textContent = n(r.rawClass);
-    foot.after(row);
+    const raw = (c, v) => { if (c && !c.querySelector(".mw-raw")) c.insertAdjacentHTML("beforeend", ` <span class="mw-raw">(${n(v)})</span>`); };
+    raw(at(".totalColObtMarks", col.obtained), r.rawObt);
+    const outCell = at(".totalColGrandTotal", col.total);
+    if (outCell && !txt(outCell)) outCell.textContent = n(r.rawOut);
+    if (r.rawClassOut === r.rawOut) raw(avgCell, r.rawClass);
   }
 
   const SHORT = [
