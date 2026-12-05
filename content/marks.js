@@ -551,13 +551,36 @@
     const box = document.createElement("aside");
     box.className = "mw-gc";
     box.innerHTML = `<div class="mw-gc-title">Grade chart</div><table><tbody>${rows}</tbody></table>`;
+    box.hidden = true;
     panel.classList.add("mw-gc-host");
     panel.prepend(box);
+    // Hidden until you click "Grade chart" (next to Grade Planner on every course).
+    const btns = [];
+    document.querySelectorAll("div.tab-pane[id]").forEach((pane) => {
+      let bar = pane.querySelector(".mw-wi");
+      if (!bar) {
+        const title = pane.querySelector("#accordion > h5, h5");
+        if (!title) return;
+        bar = document.createElement("div");
+        bar.className = "mw-wi";
+        title.before(bar);
+      }
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "mw-gc-btn"; b.textContent = "Grade chart";
+      b.setAttribute("aria-pressed", "false");
+      b.addEventListener("click", () => {
+        box.hidden = !box.hidden;
+        btns.forEach((x) => x.setAttribute("aria-pressed", String(!box.hidden)));
+        if (!box.hidden) fit();
+      });
+      bar.prepend(b);
+      btns.push(b);
+    });
     // Beside the panel when there's room, otherwise above the marks inside it.
     const fit = () => {
       const side = document.querySelector(".m-aside-left, #m_aside_left");
       const left = side ? side.getBoundingClientRect().right : 0;
-      box.classList.toggle("mw-gc-in", panel.getBoundingClientRect().left - left < box.offsetWidth + 32);
+      box.classList.toggle("mw-gc-in", panel.getBoundingClientRect().left - left < 160);
     };
     fit();
     window.addEventListener("resize", fit);
@@ -568,11 +591,11 @@
   function run() {
     if (document.documentElement.dataset.mwMarks) return;
     document.documentElement.dataset.mwMarks = "1";
-    try { gradeChart(); } catch (e) { console.warn("[Marks Watcher] grade chart", e); }
     // One broken course must not stop the rest, so each step is guarded.
     document.querySelectorAll("div.tab-pane[id]").forEach((pane) => {
       try { fixCourse(pane); } catch (e) { console.warn("[Marks Watcher]", pane.id, e); }
     });
+    try { gradeChart(); } catch (e) { console.warn("[Marks Watcher] grade chart", e); }
     // FLEX gives every course the same id="accordion", which made CL2001 close sections behind you.
     // We run all section toggles ourselves: independent, and animated.
     document.querySelectorAll("div.tab-pane[id] .card-header [data-target]").forEach((btn) => {
