@@ -112,7 +112,7 @@
     // Project, Sessional and Final: the marks added up too, e.g. "5.56 (207) · 400 · 6.39 (266.6)".
     if (!r.rawOut || !isRawSection(table)) return;
     const n = (v) => String(+v.toFixed(2));
-    const raw = (c, v) => { if (c && !c.querySelector(".mw-raw")) c.insertAdjacentHTML("beforeend", ` <span class="mw-raw">(${n(v)})</span>`); };
+    const raw = (c, v) => { if (c && !c.querySelector(".mw-raw")) ffxInsertHTML(c, "beforeend", ` <span class="mw-raw">(${n(v)})</span>`); };
     raw(at(col.obtained), r.rawObt);
     const outCell = at(col.total);
     if (empty(outCell)) outCell.textContent = n(r.rawOut);
@@ -158,7 +158,7 @@
     if (!btn || btn.querySelector(".mw-sum")) return;
     const name = txt(btn);
     btn.textContent = "";
-    btn.insertAdjacentHTML("beforeend", `<span class="mw-sec-name"></span><span class="mw-sum">${
+    ffxInsertHTML(btn, "beforeend", `<span class="mw-sec-name"></span><span class="mw-sum">${
       r.unweighted
         ? `<b>${+r.rawObt.toFixed(2)}</b><span class="mw-of"> / ${+r.rawOut.toFixed(2)} marks \u00b7 ${((r.rawObt / r.rawOut) * 100).toFixed(0)}%</span>`
         : r.gradedWeight ? `<b>${fmt(r.earned)}</b><span class="mw-of"> / ${fmt(r.gradedWeight)}</span>` : `<span class="mw-of">Not graded yet</span>`
@@ -175,7 +175,7 @@
     const pct = Math.round(frac * 100);
     const sum = btn.querySelector(".mw-sum");
     if (!sum || sum.querySelector(".mw-pct")) return;
-    sum.insertAdjacentHTML("beforeend", `<span class="mw-pct${pct < 50 ? " mw-pct-low" : ""}">${pct}%</span>`);
+    ffxInsertHTML(sum, "beforeend", `<span class="mw-pct${pct < 50 ? " mw-pct-low" : ""}">${pct}%</span>`);
   }
 
   // ---- Grade Planner ----
@@ -202,9 +202,9 @@
 
     const bar = document.createElement("div");
     bar.className = "mw-wi";
-    bar.innerHTML = `
+    ffxSetHTML(bar, `
       <button type="button" class="mw-wi-reset mw-hide" title="Clear everything you typed and start again">Reset</button>
-      <button type="button" class="mw-wi-btn" aria-pressed="false">Grade Planner</button>`;
+      <button type="button" class="mw-wi-btn" aria-pressed="false">Grade Planner</button>`);
     const pane = stats.closest("div.tab-pane");
     const title = pane && pane.querySelector("#accordion > h5, h5");
     if (title) title.before(bar); else stats.after(bar);
@@ -273,7 +273,7 @@
       box.className = "mw-wi-cat";
       const inp = numIn("", `Planned total for ${x.name}`);
       box.append(inp);
-      box.insertAdjacentHTML("beforeend", `<span class="mw-of">/ ${raw ? n2(x.out) : fmt(x.out)}</span>`);
+      ffxInsertHTML(box, "beforeend", `<span class="mw-of">/ ${raw ? n2(x.out) : fmt(x.out)}</span>`);
       inp.max = String(x.out);
       inp.placeholder = x.graded ? n2(x.real) : "-";
       inp.title = x.graded ? `Current total: ${n2(x.real)}` : "Not graded yet: type what you expect";
@@ -301,7 +301,7 @@
       plan.forEach((p, i) => {
         const card = document.createElement("div");
         card.className = "card mw-plan-card";
-        card.innerHTML = `<div class="card-header"><div class="mw-plan-line"></div></div>`;
+        ffxSetHTML(card, `<div class="card-header"><div class="mw-plan-line"></div></div>`);
         const line = card.querySelector(".mw-plan-line");
         const name = document.createElement("input");
         name.type = "text"; name.className = "mw-plan-name"; name.placeholder = "Final, Project...";
@@ -329,7 +329,7 @@
       const plus = document.createElement("button");
       plus.type = "button"; plus.className = "mw-plan-plus";
       // Drawn, not typed: a "+" character sits off-centre in most fonts.
-      plus.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v14M1 8h14" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>';
+      ffxSetHTML(plus, '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v14M1 8h14" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>');
       plus.title = "Add something still to come, like the Final or a Project";
       plus.setAttribute("aria-label", plus.title);
       plus.addEventListener("click", () => {
@@ -460,7 +460,7 @@
       const sum = raw
         ? `<b>${+rawObt.toFixed(2)}</b><span class="mw-of"> / ${+rawOut.toFixed(2)} marks</span>`
         : gradedWeight ? `<b>${fmt(earned)}</b><span class="mw-of"> / ${fmt(gradedWeight)}</span>` : `<span class="mw-of">No marks yet</span>`;
-      btn.innerHTML = `<span class="mw-sec-name">Grand total</span><span class="mw-sum">${sum}</span>`;
+      ffxSetHTML(btn, `<span class="mw-sec-name">Grand total</span><span class="mw-sum">${sum}</span>`);
       if (!raw && gradedWeight) addPct(btn, earned / gradedWeight);
       btn.closest(".card")?.classList.add("mw-grand");
     }
@@ -471,7 +471,7 @@
     const stats = document.createElement("div");
     stats.className = "mw-stats" + (raw ? " mw-stats-raw" : "");
     const n2 = (v) => +v.toFixed(2);
-    stats.innerHTML = raw ? `
+    ffxSetHTML(stats, raw ? `
       <div class="mw-stat mw-stat-main"><div class="mw-k">Your marks</div>
         <div class="mw-v">${n2(rawObt)}<span class="mw-of"> / ${n2(rawOut)}</span></div>
         <div class="mw-n">${((rawObt / rawOut) * 100).toFixed(1)}%</div></div>
@@ -484,7 +484,7 @@
         <div class="mw-n">${Number.isFinite(pct) ? pct.toFixed(1) + "% so far" : "No marks yet"}</div></div>
       <div class="mw-stat mw-avg"><div class="mw-k">Class average</div><div class="mw-v mw-c-avg">${fmt(classAvg) || "–"}</div><div class="mw-n">&nbsp;</div></div>
       <div class="mw-stat mw-minmax"><div class="mw-k">Class min / max</div><div class="mw-v"><span class="mw-c-min">–</span> / <span class="mw-c-max">–</span></div><div class="mw-n">&nbsp;</div></div>
-      <div class="mw-stat"><div class="mw-k">Total weightage</div><div class="mw-v">${fmt(weight)}</div><div class="mw-n">&nbsp;</div></div>`;
+      <div class="mw-stat"><div class="mw-k">Total weightage</div><div class="mw-v">${fmt(weight)}</div><div class="mw-n">&nbsp;</div></div>`);
     grandTable.parentElement.insertBefore(stats, grandTable);
     // Grade Planner: "Your total" shows the planned total, and goes back after.
     const main = stats.querySelector(".mw-stat-main"), mainHtml = main.innerHTML;
@@ -496,7 +496,7 @@
       if (scaleEl) return scaleEl;
       scaleEl = document.createElement("div");
       scaleEl.className = "mw-stat mw-scale mw-hide";
-      scaleEl.innerHTML = `<div class="mw-k">Scaling</div>
+      ffxSetHTML(scaleEl, `<div class="mw-k">Scaling</div>
         <div class="mw-scale-cols">
           <div class="mw-scale-cell" title="Additive: marks added to your total (out of 100)">
             <div class="mw-scale-in"><span class="mw-scale-op">+</span><input type="number" step="any" class="mw-wi-input mw-scale-add" placeholder="0" aria-label="Additive scaling: marks added"></div>
@@ -506,7 +506,7 @@
             <div class="mw-scale-in"><span class="mw-scale-op">\u00d7</span><input type="number" step="any" min="0" class="mw-wi-input mw-scale-mul" placeholder="1" aria-label="Multiplicative scaling: multiply by"></div>
             <div class="mw-scale-out"></div>
           </div>
-        </div>`;
+        </div>`);
       scaleEl.querySelectorAll("input").forEach((i) => i.addEventListener("input", () => lastT && showWhatIf(lastT)));
       lastStat.after(scaleEl);
       return scaleEl;
@@ -521,10 +521,10 @@
       const p = t.plan;
       const one = (sel, fn) => {
         const inp = el.querySelector(sel), out = inp.closest(".mw-scale-cell").querySelector(".mw-scale-out"), v = num(inp.value);
-        if (!Number.isFinite(p.pct) || !Number.isFinite(v)) { out.innerHTML = "&nbsp;"; out.title = ""; return; }
+        if (!Number.isFinite(p.pct) || !Number.isFinite(v)) { ffxSetHTML(out, "&nbsp;"); out.title = ""; return; }
         const sp = Math.max(0, Math.min(100, fn(p.pct, v)));
         // The grade once the plan reaches 100; until then, the scaled percentage.
-        out.innerHTML = p.grade ? `<b class="mw-scale-grade">${gradeFor(sp)}</b>` : "&nbsp;";
+        ffxSetHTML(out, p.grade ? `<b class="mw-scale-grade">${gradeFor(sp)}</b>` : "&nbsp;");
         out.title = p.grade ? `${sp.toFixed(1)}%: your ${p.predicted ? "predicted " : ""}${p.grade} becomes ${gradeFor(sp)}` : "";
       };
       one(".mw-scale-add", (pct, v) => pct + v);
@@ -534,21 +534,21 @@
       lastT = t;
       showScale(t);
       main.classList.toggle("mw-wi-total", !!t && !t.idle);
-      if (!t) { main.innerHTML = mainHtml; return; }
+      if (!t) { ffxSetHTML(main, mainHtml); return; }
       const f = (v) => (raw ? String(n2(v)) : fmt(v));
       const was = raw ? `${f(rawObt)} / ${f(rawOut)}` : gradedWeight ? `${fmt(earned)} / ${fmt(gradedWeight)}` : "no marks";
       if (t.plan) {
         const p = t.plan;
         const note = t.idle ? "&nbsp;" : `Current: ${was}`;
         const tip = p.predicted ? `Predicted: what you'd get scoring ${Number.isFinite(p.pct) ? p.pct.toFixed(1) : "the same"}% on everything still to come (FAST absolute scale)` : "FAST absolute scale";
-        main.innerHTML = `<div class="mw-k">Your total</div>
+        ffxSetHTML(main, `<div class="mw-k">Your total</div>
           <div class="mw-v mw-v-plan">${f(t.obt)}<span class="mw-of"> / ${n2(t.out)}</span>${p.grade ? `<span class="mw-grade${p.predicted ? " mw-grade-pred" : ""}" title="${tip}">${p.grade}</span>` : ""}</div>
-          <div class="mw-n">${note}</div>`;
+          <div class="mw-n">${note}</div>`);
         return;
       }
-      main.innerHTML = `<div class="mw-k">Your total</div>
+      ffxSetHTML(main, `<div class="mw-k">Your total</div>
         <div class="mw-v">${f(t.obt)}<span class="mw-of"> / ${f(t.out)}</span></div>
-        <div class="mw-n">Current: ${was}</div>`;
+        <div class="mw-n">Current: ${was}</div>`);
     };
     try { buildWhatIf(stats, cats, raw, showWhatIf); } catch (e) { console.warn("[Marks Watcher] what-if", e); }
     const diffEl = stats.querySelector(".mw-avg .mw-n");
@@ -593,7 +593,7 @@
     const rows = GRADES.map(([min, g], i) => `<tr><td>${g}</td><td>${g === "F" ? "\u2264 49" : i ? `${min}–${GRADES[i - 1][0] - 1}` : `\u2265 ${min}`}</td></tr>`).join("");
     const box = document.createElement("aside");
     box.className = "mw-gc";
-    box.innerHTML = `<div class="mw-gc-title">Grade chart</div><table><tbody>${rows}</tbody></table>`;
+    ffxSetHTML(box, `<div class="mw-gc-title">Grade chart</div><table><tbody>${rows}</tbody></table>`);
     box.hidden = true;
     panel.classList.add("mw-gc-host");
     panel.prepend(box);

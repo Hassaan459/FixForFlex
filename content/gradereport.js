@@ -77,7 +77,7 @@
       if (tds.length === 3 && !tds[0].textContent.trim() && /^Pass/.test(tds[1].id)) {
         const foot = document.createElement("div");
         foot.className = "mw-gr-foot";
-        foot.innerHTML = `<span>Passed</span><b title="Course credit hours passed"></b><b title="Lab credit hours passed"></b>`;
+        ffxSetHTML(foot, `<span>Passed</span><b title="Course credit hours passed"></b><b title="Lab credit hours passed"></b>`);
         foot.children[1].textContent = tds[1].textContent.trim();
         foot.children[2].textContent = tds[2].textContent.trim();
         box.appendChild(foot);
@@ -122,7 +122,7 @@
       el.className = "mw-gr-key";
       root.parentNode.insertBefore(el, root);
     }
-    el.innerHTML = "";
+    el.replaceChildren();
     for (const [c, mark, text] of used) {
       const item = document.createElement("span");
       const b = document.createElement("b");

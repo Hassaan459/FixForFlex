@@ -77,7 +77,7 @@
       if (h5) {
         const line = document.createElement("div");
         line.className = `mw-att-sum mw-${s.tone}`;
-        line.innerHTML = s.html || s.text;
+        ffxSetHTML(line, s.html || s.text);
         h5.insertAdjacentElement("afterend", line);
       }
 

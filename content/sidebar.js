@@ -76,7 +76,7 @@
       const old = a.querySelector(".m-menu__link-icon");
       const ico = document.createElement("span");
       ico.className = "m-menu__link-icon mw-ico";
-      ico.innerHTML = ICONS[cfg.icon] || ICONS.other;
+      ffxSetHTML(ico, ICONS[cfg.icon] || ICONS.other);
       if (old) old.replaceWith(ico); else a.prepend(ico);
       li.classList.add("mw-item");
       li.dataset.order = k in ITEMS ? ORDER.indexOf(k) : 999;
@@ -101,7 +101,7 @@
     btn.className = "mw-collapse-btn";
     const paint = () => {
       const c = root.classList.contains("mw-side-collapsed");
-      btn.innerHTML = `${c ? ICONS.expand : ICONS.collapse}<span>Collapse</span>`;
+      ffxSetHTML(btn, `${c ? ICONS.expand : ICONS.collapse}<span>Collapse</span>`);
       btn.title = c ? "Expand sidebar" : "Collapse sidebar";
     };
     btn.addEventListener("click", () => {

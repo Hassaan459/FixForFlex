@@ -141,7 +141,7 @@
         cgpaHtml = fig("CGPA", f2(flexCgpa(i)));
       }
     }
-    s.box.innerHTML = `<span class="mw-ts-figs">${fig("Credits", credits)}${sgpaHtml}${cgpaHtml}${s.stats.crernd ? fig("Total earned", s.stats.crernd) : ""}</span>`;
+    ffxSetHTML(s.box, `<span class="mw-ts-figs">${fig("Credits", credits)}${sgpaHtml}${cgpaHtml}${s.stats.crernd ? fig("Total earned", s.stats.crernd) : ""}</span>`);
     s.box.title = `FLEX: Cr. Att ${s.stats.cratt ?? "?"} · Cr. Ernd ${s.stats.crernd ?? "?"} · CGPA ${s.stats.cgpa ?? "?"} · SGPA ${s.stats.sgpa ?? "?"}`;
   }
 
@@ -160,7 +160,7 @@
     const start = saved || (TARGETS.find((t) => t > cur + 0.005) ?? 4).toFixed(2);
 
     // A small text box you type the CGPA into; the sentence after it updates as you type.
-    line.innerHTML = `To reach a CGPA of <input type="text" inputmode="decimal" maxlength="4" class="mw-ts-target" aria-label="Target CGPA" placeholder="3.00"> <span class="mw-ts-target-tail"></span>`;
+    ffxSetHTML(line, `To reach a CGPA of <input type="text" inputmode="decimal" maxlength="4" class="mw-ts-target" aria-label="Target CGPA" placeholder="3.00"> <span class="mw-ts-target-tail"></span>`);
     const input = line.querySelector("input");
     const tailEl = line.querySelector(".mw-ts-target-tail");
     input.value = start;
@@ -174,9 +174,9 @@
       const need = (T * (P + S) - Q) / S;
       if (need > 4.0001) {
         const best = (Q + 4 * S) / (P + S);
-        tailEl.innerHTML = `you'd need more than a 4.00 SGPA, so not this semester. Straight A's would take you to <b>${best.toFixed(2)}</b>.`;
+        ffxSetHTML(tailEl, `you'd need more than a 4.00 SGPA, so not this semester. Straight A's would take you to <b>${best.toFixed(2)}</b>.`);
       } else if (need <= 0) tailEl.textContent = "you're already there, whatever you get.";
-      else tailEl.innerHTML = `you need an SGPA of <b>${need.toFixed(2)}</b> this semester.`;
+      else ffxSetHTML(tailEl, `you need an SGPA of <b>${need.toFixed(2)}</b> this semester.`);
     };
     input.addEventListener("input", update);
     update();
@@ -190,7 +190,7 @@
       sel.className = "mw-ts-pick";
       sel.title = "Grade not out yet. Pick the grade you expect to see a what-if SGPA and CGPA.";
       sel.setAttribute("aria-label", `Expected grade for ${r.code}`);
-      sel.innerHTML = `<option value="">Pending</option>` + Object.keys(POINTS).map((g) => `<option${picks[r.code] === g ? " selected" : ""}>${g}</option>`).join("");
+      ffxSetHTML(sel, `<option value="">Pending</option>` + Object.keys(POINTS).map((g) => `<option${picks[r.code] === g ? " selected" : ""}>${g}</option>`).join(""));
       r.gradeTd.textContent = "";
       r.gradeTd.classList.add("mw-ts-i");
       r.gradeTd.appendChild(sel);
@@ -220,8 +220,8 @@
       sel.className = "mw-ts-retake";
       sel.title = "Try a retake grade to see what your CGPA would become";
       sel.setAttribute("aria-label", `Retake what-if for ${r.code}`);
-      sel.innerHTML = `<option value="">${r.grade}</option>` +
-        Object.keys(POINTS).filter((g) => g !== r.grade).map((g) => `<option value="${g}"${retakes[r.code] === g ? " selected" : ""}>${r.grade} → ${g}</option>`).join("");
+      ffxSetHTML(sel, `<option value="">${r.grade}</option>` +
+        Object.keys(POINTS).filter((g) => g !== r.grade).map((g) => `<option value="${g}"${retakes[r.code] === g ? " selected" : ""}>${r.grade} → ${g}</option>`).join(""));
       r.gradeTd.textContent = "";
       r.gradeTd.appendChild(sel);
       const paint = () => {
@@ -253,7 +253,7 @@
       if (tags.length && h5) {
         const wrap = document.createElement("div");
         wrap.className = "mw-ts-notes";
-        wrap.innerHTML = tags.join(" ");
+        ffxSetHTML(wrap, tags.join(" "));
         h5.insertAdjacentElement("afterend", wrap);
       }
     }

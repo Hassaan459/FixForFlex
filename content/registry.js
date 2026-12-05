@@ -7,6 +7,7 @@ const FFX_CONTENT_SCRIPTS = [
       "https://flexstudent.nu.edu.pk/*"
     ],
     "js": [
+      "content/dom.js",
       "content/theme.js"
     ],
     "css": [
