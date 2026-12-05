@@ -4,7 +4,18 @@
 //   watchEvery           minutes between checks (owner only; everyone else checks every 30 minutes)
 //   enabled              FixForFlex on/off (on unless switched off); off leaves FLEX untouched
 const DEFAULTS = { watchEnabled: false, watchEvery: 30 };
-importScripts("content/registry.js");
+// Chrome runs this file as a service worker; Firefox loads content/registry.js before it instead.
+if (typeof importScripts === "function") importScripts("content/registry.js");
+const MANIFEST = chrome.runtime.getManifest();
+const IS_FIREFOX = !!MANIFEST.browser_specific_settings;
+// Copies installed from the Chrome Web Store or Firefox Add-ons are updated by the store, so
+// only a copy loaded from the GitHub zip looks for new versions itself (see checkForUpdate).
+const SELF_UPDATING = !MANIFEST.update_url && !IS_FIREFOX;
+// Where a message came from. Firefox may leave sender.origin out, so fall back to sender.url.
+function senderOrigin(sender) {
+  if (sender.origin) return sender.origin;
+  try { return new URL(sender.url).origin; } catch (_) { return ""; }
+}
 
 // ---- On/off ----
 const isEnabled = async () => (await chrome.storage.local.get("enabled")).enabled !== false;
@@ -51,7 +62,7 @@ function notify(title, message) {
     title,
     message: message.slice(0, 400),
     priority: 2,
-    requireInteraction: true,
+    ...(IS_FIREFOX ? {} : { requireInteraction: true }), // Firefox doesn't support it
   });
 }
 
@@ -343,7 +354,7 @@ async function autoLogin(roll, pass, manual) {
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (!msg || !pending || (msg.type !== "autologin-ready" && msg.type !== "autologin-result")) return;
   const p = pending;
-  if (sender.origin !== "https://flexstudent.nu.edu.pk") return;
+  if (senderOrigin(sender) !== "https://flexstudent.nu.edu.pk") return;
   p.ready.then(() => {
     const ours = p === pending && (p.kind === "offscreen"
       ? !sender.tab // only the offscreen frame has no tab
@@ -509,7 +520,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     }
     return;
   }
-  const ours = sender.origin === "https://flexstudent.nu.edu.pk" && sender.tab && sender.frameId === 0;
+  const ours = senderOrigin(sender) === "https://flexstudent.nu.edu.pk" && sender.tab && sender.frameId === 0;
   // content/signin-fast.js: FLEX's sign-in address was opened. Still signed in? Then go home.
   if (msg && msg.type === "remember-check") {
     if (pending || !ours) return reply(null);
@@ -621,6 +632,7 @@ async function syncBadge() {
 // Looks at GitHub at most once every UPDATE_MIN_GAP_HOURS (force: right after install or update).
 async function checkForUpdate(force = false) {
   try {
+    if (!SELF_UPDATING) { await chrome.storage.local.remove("update"); return; } // the store updates it
     if (!(await isEnabled())) return;
     const { updateCheckedAt } = await chrome.storage.local.get("updateCheckedAt");
     if (!force && updateCheckedAt && Date.now() - updateCheckedAt < UPDATE_MIN_GAP_HOURS * 36e5) return;
@@ -657,7 +669,8 @@ async function setupAlarms() {
   // Wakes once a day; checkForUpdate goes to GitHub at most once a day. Older copies
   // made this alarm with a different period, so it is made again if it doesn't match.
   const up = await chrome.alarms.get("check-update");
-  if (!up || up.periodInMinutes !== UPDATE_ALARM_MINUTES) {
+  if (!SELF_UPDATING) { if (up) await chrome.alarms.clear("check-update"); }
+  else if (!up || up.periodInMinutes !== UPDATE_ALARM_MINUTES) {
     chrome.alarms.create("check-update", { delayInMinutes: 1, periodInMinutes: UPDATE_ALARM_MINUTES });
   }
 }
