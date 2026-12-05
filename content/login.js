@@ -14,7 +14,7 @@
   document.addEventListener("click", (e) => {
     const a = e.target && e.target.closest && e.target.closest('a[href*="/Login/logout" i]');
     if (a) {
-      try { chrome.storage.local.set({ mwKeepSignedIn: false }); chrome.storage.local.remove("mwRememberPass"); } catch (_) {}
+      try { chrome.storage.local.set({ mwKeepSignedIn: false, mwAlive: false }); chrome.storage.local.remove("mwRememberPass"); } catch (_) {}
     }
   }, true);
 

@@ -478,7 +478,7 @@ async function keepAlive() {
   try {
     const alive = await signedIn();
     if (alive) { // that page load was the keep-alive
-      if (!mwAlive) await chrome.storage.local.set({ mwAlive: true });
+      await chrome.storage.local.set({ mwAlive: true, mwAliveAt: Date.now() });
       return;
     }
     if (alive === null) return; // no clear answer: try again next time
@@ -503,7 +503,7 @@ const pageTries = new Map(); // tabId -> time of last try
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg && msg.type === "flex-signed-in") {
     if (sender.tab) pageTries.delete(sender.tab.id);
-    chrome.storage.local.set({ mwAlive: true }); // a signed-in FLEX page: keep this session going
+    chrome.storage.local.set({ mwAlive: true, mwAliveAt: Date.now() }); // a signed-in FLEX page: keep this session going
     if (typeof msg.home === "string" && msg.home.startsWith("https://flexstudent.nu.edu.pk/")) {
       chrome.storage.local.set({ mwHomeUrl: msg.home });
     }
@@ -582,7 +582,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   if (!msg || msg.type !== "go-where") return;
   (async () => {
     const alive = await signedIn();
-    if (alive === false) await chrome.storage.local.set({ mwAlive: false });
+    await chrome.storage.local.set(alive === false ? { mwAlive: false } : alive ? { mwAliveAt: Date.now() } : {});
     reply(alive === false ? LOGIN_URL + "?ffx=1" : await homeUrl());
   })().catch(() => reply(LOGIN_URL + "?ffx=1"));
   return true;
@@ -673,7 +673,7 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   }
   await syncContentScripts();
   await setupAlarms();
-  if ((await signedIn()) === true) await chrome.storage.local.set({ mwAlive: true });
+  if ((await signedIn()) === true) await chrome.storage.local.set({ mwAlive: true, mwAliveAt: Date.now() });
   await checkForUpdate(true); // also clears the notice once this copy is the newest
   syncBadge();
 });
