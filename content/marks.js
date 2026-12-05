@@ -77,6 +77,17 @@
       r.fromFlex = true;
       foot.classList.add("mw-total-row");
       addTotals(table, foot, col, r);
+    } else if (!foot && !r.unweighted && r.rawOut && isRawSection(table)) {
+      // FLEX gives this section no Total row (e.g. a single Sessional): add one in the same layout.
+      const n = table.querySelectorAll("thead tr > *").length;
+      const row = document.createElement("tr");
+      row.className = "mw-total-row mw-own-total";
+      for (let i = 0; i < n; i++) row.appendChild(document.createElement("td"));
+      row.children[0].textContent = "Total";
+      if (row.children[col.weight]) row.children[col.weight].textContent = String(+r.gradedWeight.toFixed(2));
+      if (row.children[col.obtained]) row.children[col.obtained].textContent = String(+r.earned.toFixed(4));
+      (table.querySelector("tbody") || table).appendChild(row);
+      addTotals(table, row, col, r);
     }
     const coll = table.closest(".collapse");
     const btn = coll && document.querySelector(`[data-target="#${CSS.escape(coll.id)}"]`);
@@ -98,6 +109,19 @@
     const empty = (c) => c && !Number.isFinite(num(txt(c)));
     const avgCell = at(col.avg);
     if (empty(avgCell) && r.classWeight) avgCell.textContent = fmt(r.classEarned);
+    // Project, Sessional and Final: the marks added up too, e.g. "5.56 (207) · 400 · 6.39 (266.6)".
+    if (!r.rawOut || !isRawSection(table)) return;
+    const n = (v) => String(+v.toFixed(2));
+    const raw = (c, v) => { if (c && !c.querySelector(".mw-raw")) c.insertAdjacentHTML("beforeend", ` <span class="mw-raw">(${n(v)})</span>`); };
+    raw(at(col.obtained), r.rawObt);
+    const outCell = at(col.total);
+    if (empty(outCell)) outCell.textContent = n(r.rawOut);
+    if (r.rawClassOut === r.rawOut) raw(avgCell, r.rawClass);
+  }
+  function isRawSection(table) {
+    const coll = table.closest(".collapse");
+    const btn = coll && document.querySelector(`[data-target="#${CSS.escape(coll.id)}"]`);
+    return RAW_SECTIONS.test(`${btn ? txt(btn) : ""} ${coll ? coll.id : ""}`);
   }
 
   const SHORT = [
@@ -142,17 +166,8 @@
     btn.querySelector(".mw-sec-name").textContent = name;
     const frac = r.unweighted ? NaN : (r.gradedWeight ? r.earned / r.gradedWeight : NaN);
     addPct(btn, frac);
-    // Project, Sessional and Final also show the marks added up, and the class average's.
-    if (!r.unweighted && r.rawOut && RAW_SECTIONS.test(name + " " + collapse.id)) {
-      const n = (v) => String(+v.toFixed(2));
-      const el = document.createElement("span");
-      el.className = "mw-rawsum";
-      el.textContent = `${n(r.rawObt)} / ${n(r.rawOut)} marks` + (r.rawClassOut === r.rawOut ? ` \u00b7 avg ${n(r.rawClass)}` : "");
-      const sum = btn.querySelector(".mw-sum");
-      sum.insertBefore(el, sum.querySelector(".mw-pct"));
-    }
   }
-  const RAW_SECTIONS = /project|sessional|final/i;
+  const RAW_SECTIONS = /project|sessional|mid|final/i;
 
   // A plain percentage after the total; low scores get a warning tint.
   function addPct(btn, frac) {
