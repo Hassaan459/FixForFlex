@@ -195,5 +195,5 @@ html.mw-theme .mw-gc td:last-child { text-align: right; }
 .mw-gc[hidden] { display: none !important; }
 .mw-wi .mw-gc-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 
-/* Raw marks in brackets in a section's Total row (Project, Sessional, Final) */
-html.mw-theme .table .mw-raw { color: var(--ink-3) !important; font-weight: 500 !important; }
+/* Marks added up in the header of Project, Sessional and Final */
+.mw-rawsum { margin-left: 14px; font-size: 13px; font-weight: 500; color: var(--ink-3); font-variant-numeric: tabular-nums; }
