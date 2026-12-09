@@ -14,17 +14,16 @@ A Chrome extension that cleans up the FAST-NU FLEX student portal. It's unoffici
 
 ## Install
 
-1. Download `FixForFlex.zip` from the latest release (https://github.com/Hassaan459/FixForFlex/releases/latest) and unzip it somewhere you'll keep it (for example `Documents\FixForFlex`).
-2. Open `chrome://extensions` (or `edge://extensions` in Edge).
-3. Turn on **Developer mode** (top right).
-4. Click **Load unpacked** and pick the unzipped `FixForFlex` folder.
-5. Pin it: click the puzzle icon in the toolbar, then the pin next to FixForFlex.
+- **Chrome / Edge:** [FixForFlex on the Chrome Web Store](https://chromewebstore.google.com/detail/fixforflex/lpoiadgibcikiljlhhaampdcbdnjicga)
+- **Firefox:** [FixForFlex on Firefox Add-ons](https://addons.mozilla.org/addon/fixforflex/)
 
-Open FLEX and the new look is there. Notifications are off until you turn them on.
+Click **Add to Chrome** (or **Add to Firefox**), then pin it: puzzle icon in the toolbar, then the pin next to FixForFlex. Open FLEX and the new look is there. Notifications are off until you turn them on.
+
+Using an old copy from a GitHub zip? Remove it in `chrome://extensions` and install from the store instead.
 
 ## Update
 
-FixForFlex looks for a new version once a day (one anonymous request to GitHub, nothing about you is sent). When one is out, its toolbar icon shows a **NEW** badge and the popup has a download link. Download the new zip, unzip it over the old folder (replace the files), then click the reload icon on FixForFlex in `chrome://extensions`. Your settings are kept.
+The store updates FixForFlex for you. Your settings are kept.
 
 ## Staying signed in
 
@@ -49,8 +48,8 @@ FLEX signs you out after a while. With your roll number and password saved, FixF
 - `offscreen/`: the hidden page used to sign in again in the background
 - `fonts/`: bundled web fonts (see `fonts/LICENSE.txt`)
 
-To make a release, bump `version` in `manifest.json`, commit, then push a matching tag (`git tag v1.1 && git push origin v1.1`) or run the Release workflow from the Actions tab. GitHub Actions builds the zip and attaches it to the release. To build the zip locally, run `scripts\build-zip.ps1`.
+To make a release, bump `version` in `manifest.json`, build the store zips (below), upload them to the Chrome Web Store and Firefox Add-ons, then tag the commit and publish a GitHub release with the notes in `.github/release-notes.md`. GitHub releases carry no zip; the stores are the only download.
 
-Store builds: `scripts\build-store.ps1` (Windows) or `bash scripts/build-store.sh` makes `dist/FixForFlex-chrome-<version>.zip` (Chrome Web Store) and `dist/FixForFlex-firefox-<version>.zip` (Firefox Add-ons). Listing text, permission justifications and screenshots are in `store/`, the privacy policy in `PRIVACY.md`. Store copies don't check GitHub for updates; the store updates them.
+Store builds: `scripts\build-store.ps1` (Windows) or `bash scripts/build-store.sh` makes `dist/FixForFlex-chrome-<version>.zip` (Chrome Web Store) and `dist/FixForFlex-firefox-<version>.zip` (Firefox Add-ons). Listing text, permission justifications and screenshots are in `store/`, the privacy policy in `PRIVACY.md`. Store copies don't check GitHub for updates; the store updates them. Copies loaded unpacked look at GitHub once a day and point to the Chrome Web Store when a new version is out.
 
 Don't commit saved FLEX pages (`*.html`, `*_files/`). They contain personal student data, and `.gitignore` blocks them.

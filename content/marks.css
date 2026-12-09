@@ -206,3 +206,30 @@ html.mw-theme .card .table tr.mw-own-total td:first-child { color: var(--ink) !i
 html.mw-theme .m-tabs-line .m-tabs__link { position: relative; }
 html.mw-theme .m-tabs__link > .mw-new-dot { position: absolute; top: 8px; right: 2px; width: 6px; height: 6px; margin: 0; }
 html.mw-theme .card .table tr.mw-new-row td { background: color-mix(in srgb, var(--accent, #00adef) 8%, transparent) !important; }
+
+/* ===== Best of N: a picker above a section's table; dropped rows are greyed out with a "Dropped" tag ===== */
+.mw-bo { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; padding: 10px 0 12px; font-size: 13px; color: var(--ink-2); }
+html.mw-theme .mw-bo, html.mw-theme .mw-bo * { font-family: var(--sans) !important; }
+.mw-bo .mw-bo-sel {
+  height: 30px; padding: 0 8px; font-size: 13px; font-weight: 600; cursor: pointer;
+  background: var(--paper); color: var(--ink); border: 1px solid var(--rule-2); border-radius: 0; box-shadow: none; outline: 0;
+}
+.mw-bo .mw-bo-sel:hover { border-color: var(--ink-3); }
+.mw-bo .mw-bo-sel:focus { border-color: var(--accent); }
+.mw-bo .mw-bo-sel option { background: var(--paper); color: var(--ink); }
+.mw-bo.mw-bo-on .mw-bo-sel { border-color: var(--accent); color: var(--accent); }
+html.mw-theme tr.mw-bo-drop > td { color: var(--ink-3) !important; }
+html.mw-theme tr.mw-bo-drop > td.mw-obt-cell { text-decoration: line-through; }
+.mw-bo-tag {
+  display: inline-block; margin-left: 8px; padding: 0 6px; font-size: 11px; font-weight: 600; line-height: 18px;
+  letter-spacing: .02em; text-transform: uppercase; color: var(--ink-3); border: 1px solid var(--rule-2); vertical-align: middle;
+}
+
+/* Each row's marks as a box (best-of on, or Grade Planner open) */
+html.mw-theme .card .table td.mw-bo-edit { padding-top: 6px !important; padding-bottom: 6px !important; }
+html.mw-theme .card .table .mw-bo-in { width: 72px; height: 30px; font-size: 14.5px; }
+html.mw-theme tr.mw-bo-drop > td.mw-bo-edit { text-decoration: none; }
+html.mw-theme tr.mw-bo-drop .mw-bo-in { color: var(--ink-3); text-decoration: line-through; }
+/* Best-of dropdown in the section header, left of the total */
+html.mw-theme .card .card-header .mw-bo.mw-bo-head { position: absolute; top: 50%; transform: translateY(-50%); z-index: 3; padding: 0; }
+.mw-bo.mw-bo-head .mw-bo-sel { height: 28px; }

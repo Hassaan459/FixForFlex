@@ -110,11 +110,16 @@ function extractRows(html) {
         category = `Section ${idx + 1}`;
       }
 
+      const cellsOf = (row) => (row.match(/<t[dh][\s\S]*?<\/t[dh]>/g) || []).map((c) =>
+        c.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim()
+      );
+      // Only your own marks count (weightage, obtained, out of), as with the "New" dots on the Marks
+      // page: a class average or min/max moving because classmates got marked is not a change for you.
+      const head = cellsOf((tableHtml.match(/<thead[\s\S]*?<\/thead>/) || [""])[0]).map((h) => h.toLowerCase());
+      const own = [head.findIndex((h) => /weight/.test(h)), head.findIndex((h) => /obtain/.test(h)), head.findIndex((h) => /^total/.test(h))];
       const bodyRows = tableHtml.match(/<tr class="calculationrow"[\s\S]*?<\/tr>/g) || [];
       bodyRows.forEach((row) => {
-        const cells = (row.match(/<t[dh][\s\S]*?<\/t[dh]>/g) || []).map((c) =>
-          c.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim()
-        );
+        const cells = cellsOf(row);
         if (!cells.length) return;
         const itemNo = cells[0];
         rows.push({
@@ -122,7 +127,7 @@ function extractRows(html) {
           course: course.code,
           category,
           itemNo,
-          text: cells.join(" | "),
+          text: own[1] >= 0 ? [itemNo, ...own.map((i) => (i >= 0 ? cells[i] || "" : ""))].join(" | ") : cells.join(" | "),
         });
       });
     });
@@ -184,6 +189,7 @@ async function fetchRows(forceSem = false) {
   return { ok, rows, semId: semId || findSemId(html) };
 }
 
+const ROWS_V = 2; // format of the saved rows (2: own marks only)
 function diffRows(oldRows, newRows) {
   const oldMap = new Map(oldRows.map((r) => [r.key, r]));
   const newMap = new Map(newRows.map((r) => [r.key, r]));
@@ -413,8 +419,13 @@ async function check(manual = false) {
     }
 
     await setStatus("ok");
-    const { rows: old, rowsSemId } = await chrome.storage.local.get(["rows", "rowsSemId"]);
-    await chrome.storage.local.set({ rows, rowsSemId: semId || rowsSemId || null });
+    const { rows: old, rowsSemId, rowsV } = await chrome.storage.local.get(["rows", "rowsSemId", "rowsV"]);
+    const sameSem = !semId || !rowsSemId || semId === rowsSemId;
+    // FLEX sometimes sends the page without its marks: don't report every item as "removed".
+    if (!rows.length && old && old.length && sameSem) { if (manual) notify("FixForFlex", "FLEX sent the marks page without any marks. Try again in a bit."); return; }
+    await chrome.storage.local.set({ rows, rowsSemId: semId || rowsSemId || null, rowsV: ROWS_V });
+    // Saved by an older copy in another format: start again quietly instead of reporting every item.
+    if (old && rowsV !== ROWS_V && sameSem) { if (manual) notify("FixForFlex", "Checked just now. No changes."); return; }
 
     const courseCount = new Set(rows.map((r) => r.course)).size;
     if (!old) {
@@ -601,9 +612,11 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
 // ---- Update notice ----
 // Unpacked installs never update themselves, so once a day look at the latest GitHub release
 // and remember it. When it is newer than this copy, the toolbar icon gets a "NEW" badge and the
-// popup shows a download link. The request is a plain anonymous GET to GitHub's public API:
+// popup links to the Chrome Web Store, where FixForFlex is now published. The request is a plain anonymous GET to GitHub's public API:
 // nothing about the user or this copy is sent.
 const RELEASES_API = "https://api.github.com/repos/Hassaan459/FixForFlex/releases/latest";
+// GitHub releases no longer carry a zip: new versions ship through the stores.
+const CHROME_STORE_URL = "https://chromewebstore.google.com/detail/fixforflex/lpoiadgibcikiljlhhaampdcbdnjicga";
 // The alarm wakes once a day; the gap is a bit under a day so a slightly early alarm doesn't skip a day.
 const UPDATE_MIN_GAP_HOURS = 20;
 
@@ -644,10 +657,9 @@ async function checkForUpdate(force = false) {
     const rel = await res.json();
     const version = String(rel.tag_name || "").replace(/^v/i, "");
     const current = chrome.runtime.getManifest().version;
-    const zip = (rel.assets || []).find((a) => /\.zip$/i.test(a.name));
     await chrome.storage.local.set({
       updateCheckedAt: Date.now(),
-      update: newer(version, current) ? { version, url: zip ? zip.browser_download_url : rel.html_url, page: rel.html_url } : null,
+      update: newer(version, current) ? { version, url: CHROME_STORE_URL, page: rel.html_url } : null,
     });
   } catch (_) {}
 }

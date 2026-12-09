@@ -1,0 +1,101 @@
+/* GPA Planner tab on the Marks page: the same cards, boxes and figures as the Grade Planner. */
+.mw-gpa .mw-gp-intro { margin: -6px 0 20px; max-width: 70ch; font-size: 14px; line-height: 1.5; color: var(--ink-3); }
+
+/* Course cards: header like a Marks section, with the expected % and grade on the right */
+html.mw-theme .mw-gpa .mw-gp-card .card-header .btn-link { align-items: center; }
+html.mw-theme .mw-gpa .mw-gp-card .mw-sec-name { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.mw-gpa .mw-gp-code { flex: none; }
+html.mw-theme .mw-gpa .mw-gp-cname { font-family: var(--sans) !important; font-size: 14px; font-weight: 500; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mw-gpa .mw-gp-card .mw-sum { display: flex; align-items: center; gap: 14px; flex: none; }
+.mw-gpa .mw-gp-crtag { font-size: 13px; }
+.mw-gpa .mw-gp-pct { min-width: 3.6em; text-align: right; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.mw-gpa .mw-gp-card .mw-grade.mw-gp-grade { border-style: solid !important; }
+.mw-gpa .mw-gp-card .mw-grade.mw-gp-grade-pred { opacity: .75; }
+.mw-gpa .mw-gp-card .mw-grade { margin-left: 0; min-width: 2.6em; text-align: center; font-size: 14px; font-weight: 800; padding: 1px 6px; }
+.mw-gpa .mw-gp-empty { font-size: 14px; }
+
+/* Body: one line per section, the value boxes lined up on the right */
+.mw-gpa .mw-gp-body { border-top: 1px solid var(--rule); }
+.mw-gp-row { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 18px; border-bottom: 1px solid var(--rule); }
+.mw-gp-name { flex: 1 1 auto; min-width: 0; font-size: 15px; font-weight: 600; color: var(--ink); }
+.mw-gp-val { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex: none; font-size: 15px; font-variant-numeric: tabular-nums; }
+.mw-gp-val .mw-of.mw-gp-of { display: inline-block; width: 52px; min-width: 0; color: var(--ink-3); }
+.mw-gp-xsp { display: inline-block; width: 26px; flex: none; }
+.mw-gp-val .mw-gp-of.mw-gp-ofw { width: auto; display: inline-flex; align-items: center; gap: 4px; }
+html.mw-theme .mw-gpa .mw-gp-val input.mw-wi-input { height: 32px; }
+.mw-gp-real { display: inline-block; box-sizing: border-box; width: 76px; padding: 0 9px; text-align: right; font-weight: 600; color: var(--ink-2); }
+.mw-gp-tag { font-size: 11.5px; font-weight: 600; letter-spacing: .02em; color: var(--ink-3); text-transform: uppercase; margin-right: 4px; }
+.mw-gp-note { min-height: 0; padding: 12px 18px; font-size: 13.5px; color: var(--ink-3); }
+
+/* Rows you add: a name you type, then expected / weightage */
+.mw-gpa .mw-gp-xname {
+  flex: 1 1 auto; min-width: 0; height: 32px; padding: 0; font-size: 15px; font-weight: 600; color: var(--ink);
+  background: transparent; border: 0 !important; border-bottom: 1px solid var(--rule-2) !important; border-radius: 0 !important; outline: 0; box-shadow: none !important;
+}
+.mw-gpa .mw-gp-xname::placeholder { color: var(--ink-3); font-weight: 400; }
+.mw-gpa .mw-gp-xname:focus { border-bottom-color: var(--accent) !important; }
+.mw-gp-extra .mw-gp-val .mw-of { min-width: 0; }
+html.mw-theme .mw-gpa input.mw-wi-input.mw-gp-w { width: 64px !important; }
+.mw-gp-extra .mw-plan-x { margin-right: -6px; }
+.mw-gpa .mw-gp-plus { width: auto; height: 32px; margin: 10px 18px; padding: 0 14px; gap: 6px; font-size: 13px; font-weight: 600; border: 1px solid var(--rule-2) !important; border-style: solid !important; color: var(--ink-2); }
+.mw-gpa .mw-gp-plus:hover { border-color: var(--accent) !important; color: var(--accent); }
+.mw-gpa .mw-gp-xname { max-width: 260px; margin-right: auto; }
+
+/* Footer: credits, scaling, weightage planned */
+.mw-gp-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 28px; padding: 10px 18px; background: var(--tint); }
+.mw-gp-field { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; }
+.mw-gp-label { margin-right: 4px; font-size: 12.5px; font-weight: 600; color: var(--ink-3); }
+html.mw-theme .mw-gpa input.mw-wi-input.mw-gp-small { width: 54px !important; text-align: center; }
+.mw-gp-hint { font-size: 12.5px; color: var(--ink-3); }
+.mw-gp-or { font-size: 12.5px; color: var(--ink-3); margin: 0 4px; }
+.mw-gp-total { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+/* Expected SGPA and CGPA: the grand-total figures, kept in view at the bottom while you type */
+html.mw-theme .mw-gpa .card.mw-gp-sum {
+  position: sticky; bottom: 0; z-index: 4; margin: 24px 0 0 !important; overflow: visible;
+  background: var(--paper) !important; border-top: 2px solid var(--accent) !important;
+}
+html.mw-theme .mw-gpa .mw-gp-sum .mw-stats { margin: 0; padding: 16px 18px 18px; border: 0; }
+html.mw-theme .mw-gpa .mw-gp-sum .mw-stat-main .mw-v { color: var(--accent); }
+html.mw-theme .mw-gpa .mw-gp-sum .mw-stat-main .mw-k { color: var(--accent) !important; }
+
+@media (max-width: 700px) {
+  .mw-gpa .mw-gp-cname { display: none; }
+  .mw-gp-total { margin-left: 0; }
+}
+
+/* Quiz: arrow, name and best-of dropdown on one line; each quiz underneath when opened */
+.mw-gpa .mw-gp-quizrow .mw-gp-name { display: flex; align-items: center; gap: 10px; }
+.mw-gp-arrow { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-left: -4px; padding: 0; cursor: pointer; background: none; border: 0; color: var(--ink-3); }
+.mw-gp-arrow:hover { color: var(--accent); }
+.mw-gp-arrow svg { transition: transform .2s ease; }
+.mw-gp-arrow[aria-expanded="true"] svg { transform: rotate(90deg); }
+.mw-gpa .mw-gp-bo { height: 32px; padding: 0 6px; font-size: 12.5px; font-weight: 600; cursor: pointer; background: var(--paper); color: var(--ink); border: 1px solid var(--rule-2); border-radius: 0; outline: 0; }
+.mw-gpa .mw-gp-bo:focus { border-color: var(--accent); }
+.mw-gpa .mw-gp-bo option { background: var(--paper); color: var(--ink); }
+.mw-gp-quizzes { background: var(--tint); }
+.mw-gp-qrow { min-height: 40px; padding-left: 50px; }
+.mw-gp-qrow .mw-gp-name { font-size: 14px; font-weight: 500; color: var(--ink-2); }
+html.mw-theme .mw-gpa .mw-gp-qrow .mw-gp-val input.mw-wi-input { height: 30px; font-size: 14px; }
+.mw-gp-qrow.mw-gp-dropped .mw-gp-name { color: var(--ink-3); }
+.mw-gp-qrow.mw-gp-dropped .mw-wi-input { color: var(--ink-3); text-decoration: line-through; }
+.mw-gp-part { white-space: nowrap; margin-right: 4px; }
+
+/* Current CGPA and credits so far: typed over in place */
+.mw-gpa input.mw-gp-bigin {
+  width: 3.6em; padding: 0; margin: 0; font: inherit; color: inherit; letter-spacing: inherit; background: transparent;
+  border: 0; border-bottom: 1px solid transparent; border-radius: 0; outline: 0; box-shadow: none; -moz-appearance: textfield;
+}
+.mw-gpa input.mw-gp-bigin::placeholder { color: var(--ink); opacity: 1; }
+html.mw-theme .mw-gpa input.mw-gp-bigin, html.mw-theme .mw-gpa input.mw-gp-bigin:hover { border: 0 !important; box-shadow: none !important; text-decoration: none; }
+html.mw-theme .mw-gpa input.mw-gp-bigin:focus { box-shadow: inset 0 -1px 0 var(--accent) !important; }
+.mw-gpa input.mw-gp-bigin.mw-wi-edited { color: var(--accent); }
+.mw-gpa input.mw-gp-bigin::-webkit-inner-spin-button, .mw-gpa input.mw-gp-bigin::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+html.mw-theme .mw-gpa input.mw-wi-input.mw-gp-tiny { width: 48px !important; height: 24px; font-size: 13px; text-align: center; padding: 0 4px; }
+.mw-gp-now-src { margin-top: 2px; font-size: 12px; color: var(--ink-3); }
+.mw-gpa .mw-gp-sum .mw-stats { align-items: start; }
+.mw-gp-quizrow .mw-gp-val .mw-gp-bo { margin-right: 8px; }
+
+/* Summary: four even tiles */
+html.mw-theme .mw-gpa .mw-gp-sum .mw-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 24px; }
+@media (max-width: 700px) { html.mw-theme .mw-gpa .mw-gp-sum .mw-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 24px; } }
