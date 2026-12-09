@@ -616,7 +616,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
 // nothing about the user or this copy is sent.
 const RELEASES_API = "https://api.github.com/repos/Hassaan459/FixForFlex/releases/latest";
 // GitHub releases no longer carry a zip: new versions ship through the stores.
-const CHROME_STORE_URL = "__CHROME_STORE_URL__";
+const CHROME_STORE_URL = "https://chromewebstore.google.com/detail/fixforflex/lpoiadgibcikiljlhhaampdcbdnjicga";
 // The alarm wakes once a day; the gap is a bit under a day so a slightly early alarm doesn't skip a day.
 const UPDATE_MIN_GAP_HOURS = 20;
 

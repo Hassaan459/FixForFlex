@@ -2,8 +2,8 @@
 
 Install from your browser's store. The store keeps it updated for you.
 
-- **Chrome / Edge:** [Chrome Web Store](__CHROME_STORE_URL__)
-- **Firefox:** [Firefox Add-ons](__FIREFOX_URL__)
+- **Chrome / Edge:** [Chrome Web Store](https://chromewebstore.google.com/detail/fixforflex/lpoiadgibcikiljlhhaampdcbdnjicga)
+- **Firefox:** [Firefox Add-ons](https://addons.mozilla.org/addon/fixforflex/)
 
 Installed the old GitHub zip? Remove it in `chrome://extensions`, then install from the store. Your settings will need to be set again.
 
