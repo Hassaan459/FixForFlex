@@ -53,13 +53,14 @@
     const box = el.querySelector(".pull-right");
     if (!table || !box) return;
     el.dataset.mwDone = "1";
-    const c = { cr: col(table, /crd|credit/i, 3), gr: col(table, /grade/i, 4), pt: col(table, /point/i, 5), ty: col(table, /type/i, 6) };
+    const c = { cr: col(table, /crd|credit/i, 3), gr: col(table, /grade/i, 4), pt: col(table, /point/i, 5), ty: col(table, /type/i, 6), nm: col(table, /name|title/i, 1) };
     const rows = [];
     table.querySelectorAll("tbody tr").forEach((tr) => {
       const td = tr.children;
       if (!td[c.gr]) return;
       rows.push({
         code: txt(td[0]).toUpperCase(),
+        title: txt(td[c.nm]),
         credits: num(txt(td[c.cr])) || 0,
         counts: !/non\s*credit/i.test(txt(td[c.ty])),
         grade: txt(td[c.gr]).toUpperCase(),
@@ -69,6 +70,29 @@
     sems.push({ el, box, rows, stats: readStats(box), name: txt(el.querySelector("h5")) });
   });
   if (!sems.length) return;
+
+  // Save what's on this page for the Marks page (GPA Planner credits and CGPA), in the
+  // same form as transcript-data.js's reader. Read here from the page itself, so it works even when
+  // fetching the Transcript from the Marks page doesn't.
+  try {
+    const TERM_NO = { spring: 1, summer: 2, fall: 3 };
+    const CODE_RE = /\b([A-Z]{2,4})\s*-?\s*(\d{3,4})\b/;
+    const saved = sems.map((s) => {
+      const m = s.name.toLowerCase().match(/(spring|summer|fall)\D{0,12}(\d{4})/);
+      return {
+        name: s.name.toLowerCase(), id: m ? `${m[2]}${TERM_NO[m[1]]}` : "",
+        rows: s.rows.map((r) => { const c = r.code.match(CODE_RE); return { code: c ? c[1] + c[2] : r.code.replace(/[^A-Z0-9]/g, ""), name: r.title, credits: r.credits, counts: r.counts, grade: r.grade }; }),
+        cgpa: parseFloat(s.stats.cgpa), earned: parseFloat(s.stats.crernd),
+      };
+    });
+    chrome.storage.local.set({ ffxTranscript: { v: 1, at: Date.now(), sems: saved } });
+  } catch (e) { console.warn("[FixForFlex] saving transcript", e); }
+
+  // Retake what-ifs only for courses whose latest attempt is graded (the ones with a picker). A pick saved
+  // earlier for a course you're now retaking for real (its latest row is pending) is ignored.
+  const latestRow = new Map();
+  sems.forEach((s) => s.rows.forEach((r) => latestRow.set(r.code, r)));
+  const retakeOf = (code) => { const r = latestRow.get(code); return r && r.grade in POINTS && r.counts && retakes[code] in POINTS ? retakes[code] : null; };
 
   // Effective grade of a row: the real one, or the what-if pick for a pending one.
   const gradeOf = (r) => (r.grade === "I" ? picks[r.code] || null : r.grade);
@@ -85,10 +109,10 @@
       });
     }
     // A retake what-if replaces the course's latest grade.
-    if (usePicks) latest.forEach((v, code) => { if (retakes[code] in POINTS) v.qp = POINTS[retakes[code]] * v.credits; });
+    if (usePicks) latest.forEach((v, code) => { const g = retakeOf(code); if (g) v.qp = POINTS[g] * v.credits; });
     let credits = 0, qp = 0;
     latest.forEach((v) => { credits += v.credits; qp += v.qp; });
-    return { credits, qp, gpa: credits ? qp / credits : null };
+    return { credits, qp, gpa: credits ? qp / credits : null, latest };
   }
 
   function semesterGpa(s, usePicks) {
@@ -112,11 +136,11 @@
   const flexCgpa = (i) => { const n = num(sems[i].stats.cgpa); return n === null ? cumulative(i, false).gpa : n; };
 
   const last = sems.length - 1;
-  const anyRetake = () => Object.keys(retakes).length > 0;
+  const anyRetake = () => Object.keys(retakes).some((code) => retakeOf(code));
 
   function renderFigures(i) {
     const s = sems[i];
-    const credits = s.rows.reduce((a, r) => a + (r.counts ? r.credits : 0), 0);
+    const credits = s.rows.reduce((a, r) => a + (r.counts && r.grade !== "W" ? r.credits : 0), 0);
     const pending = s.rows.filter((r) => r.grade === "I");
     const prevCgpa = i > 0 ? flexCgpa(i - 1) : null;
     let sgpaHtml, cgpaHtml;
@@ -148,11 +172,15 @@
   // "To reach a [3.00] CGPA you need a 3.58 SGPA this semester." Uses real grades only.
   function renderTarget(i, line) {
     const s = sems[i];
-    const before = cumulative(i - 1 >= 0 ? i - 1 : -1, false);
-    // Credits still to be graded this semester (pending, credit-bearing, not a repeat of nothing).
-    const S = s.rows.reduce((a, r) => a + (r.grade === "I" && r.counts ? r.credits : 0), 0);
-    const doneThis = semesterGpa(s, false);
-    const P = before.credits + doneThis.credits, Q = before.qp + doneThis.credits * (doneThis.gpa || 0);
+    // Everything graded up to now (this semester's graded courses included, each course's latest attempt
+    // only), minus the courses still pending here: a retake replaces its old attempt, it doesn't add to it.
+    const so = cumulative(i, false);
+    const pendingNow = s.rows.filter((r) => r.grade === "I" && r.counts);
+    pendingNow.forEach((r) => so.latest.delete(r.code));
+    let P = 0, Q = 0;
+    so.latest.forEach((v) => { P += v.credits; Q += v.qp; });
+    // Credits still to be graded this semester (pending, credit-bearing).
+    const S = pendingNow.reduce((a, r) => a + r.credits, 0);
     if (!S) { line.remove(); return; }
     const cur = P ? Q / P : 0;
     let saved = null;

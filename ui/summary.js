@@ -21,7 +21,11 @@ const store = {
 async function page(id) {
   const res = await fetch(`${BASE}/Student/StudentMarks${id ? `?semid=${id}` : ""}`, { credentials: "include" });
   if (!res.ok) throw new Error("HTTP " + res.status);
-  return new DOMParser().parseFromString(await res.text(), "text/html");
+  // Signed out (FLEX sent its sign-in page): an error, never "a term with no marks", so nothing empty is saved.
+  if (/\/login/i.test(res.url)) throw new Error("signed out");
+  const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+  if (doc.querySelector('input[type="password"]')) throw new Error("signed out");
+  return doc;
 }
 
 // Same walk as content/semesters.js, sharing its saved list: back from the oldest listed term,
@@ -94,8 +98,8 @@ async function load(force) {
   $("refresh").disabled = true;
   try {
     message("Loading your semesters…");
-    const first = await page("");
-    const listed = [...first.querySelectorAll("#SemId option")].map((o) => o.value).filter((v) => /^\d{5}$/.test(v));
+    const first = await page("").catch((e) => { if (e.message === "signed out") return null; throw e; });
+    const listed = !first ? [] : [...first.querySelectorAll("#SemId option")].map((o) => o.value).filter((v) => /^\d{5}$/.test(v));
     if (!listed.length) {
       message(`<b>Sign in to FLEX first.</b><br>Open <a href="${BASE}" target="_blank" rel="noopener">flexstudent.nu.edu.pk</a>, sign in, then press Refresh.`);
       return;

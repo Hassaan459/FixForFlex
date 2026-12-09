@@ -19,8 +19,11 @@
     while (empty < 6 && year >= 2015) {
       const id = `${year}${term}`;
       try {
-        const html = await fetch(`/Student/StudentMarks?semid=${id}`, { credentials: "include" }).then((r) => r.text());
-        const doc = new DOMParser().parseFromString(html, "text/html");
+        const res = await fetch(`/Student/StudentMarks?semid=${id}`, { credentials: "include" });
+        // Signed out or an error page: not "an empty term". Stop, so a short list is never saved.
+        if (!res.ok || /\/login/i.test(res.url)) return null;
+        const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+        if (doc.querySelector('input[type="password"]')) return null;
         const courses = [...doc.querySelectorAll(".nav-tabs a")].map((a) => a.textContent.trim()).filter(Boolean);
         if (courses.length) { found.push({ id, courses }); empty = 0; } else empty++;
       } catch (_) { return null; }

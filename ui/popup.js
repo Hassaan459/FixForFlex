@@ -35,7 +35,7 @@ function render(st) {
   // Hidden once this copy is that version or newer (the stored notice can be from before updating).
   const up = st.update && newer(st.update.version, chrome.runtime.getManifest().version) ? st.update : null;
   $("update").hidden = !up;
-  if (up) { $("update").textContent = `New version available (${up.version}). Download it`; $("update").href = up.url; }
+  if (up) { $("update").textContent = `New version available (${up.version}). Get it from the Chrome Web Store`; $("update").href = up.url; }
 }
 
 // ---- FixForFlex on/off: off hides everything but the header ----
@@ -146,7 +146,7 @@ chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
   chrome.tabs.sendMessage(tab.id, { type: "feedback-status" }, (res) => {
     if (chrome.runtime.lastError || !res || !res.questions) return;
     for (const o of res.options) $("answer").add(new Option(o, o));
-    $("answer").value = "Agree";
+    $("answer").value = res.options.includes("Agree") ? "Agree" : res.options[0] || "";
     $("feedback").hidden = false;
     $("fill").addEventListener("click", () => {
       chrome.tabs.sendMessage(tab.id, { type: "feedback-fill", answer: $("answer").value }, () => {
