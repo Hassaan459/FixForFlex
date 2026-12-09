@@ -38,19 +38,28 @@
     table.querySelectorAll("tbody tr").forEach((tr) => {
       if (dateCol >= 0) addWeekday(tr.children[dateCol]);
       const v = txt(tr.children[col]).toUpperCase();
-      if (v === "A") absent++;
-      else if (v) present++;
+      if (v === "A" || v === "ABSENT") absent++;
+      else if (v && !/^[-–—]$|^N\/?A$/.test(v)) present++; // "-" is a class not marked yet
     });
-    return { present, absent, total: present + absent, durations: [...table.querySelectorAll("tbody tr")].map((tr) => parseFloat(txt(tr.children[2]))) };
+    // Class length: FLEX's "Duration (Hour)" column; "1:30" means 1.5.
+    let durCol = ths.findIndex((th) => /duration|hour/i.test(txt(th)));
+    if (durCol < 0) durCol = 2;
+    const hours = (s) => { const m = s.match(/^(\d+):(\d{2})/); return m ? +m[1] + +m[2] / 60 : parseFloat(s); };
+    return { present, absent, total: present + absent, durations: [...table.querySelectorAll("tbody tr")].map((tr) => hours(txt(tr.children[durCol]))) };
   }
 
   // 3-credit theory courses meet 3 hours a week (2 x 1.5 h); labs and 1-2 credit courses don't.
+  // The course's credit hours from the Transcript when FixForFlex has read it, else the class length.
+  let creditsByCode = new Map();
   function allowedAbsences(pane, r) {
     const title = txt(pane.querySelector("h5"));
-    if (/\blab\b/i.test(title) || /^(CL|EL)\d/i.test(title)) return 3;
-    const d = r.durations.filter(Number.isFinite).sort((a, b) => a - b);
+    const m = title.toUpperCase().match(/\b([A-Z]{2,4})\s*-?\s*(\d{3,4})\b/);
+    const cr = m && creditsByCode.get(m[1] + m[2]);
+    if (cr > 0) return cr >= 3 ? 6 : 3;
+    if (/\blab\b/i.test(title) || /^[A-Z]L\s*-?\d/i.test(title)) return 3;
+    const d = r.durations.filter((x) => Number.isFinite(x) && x > 0).sort((a, b) => a - b);
     const median = d.length ? d[Math.floor(d.length / 2)] : 0;
-    return median === 1.5 ? 6 : 3;
+    return median >= 1.25 && median <= 2 ? 6 : 3;
   }
 
   function summary(r, allowed) {
@@ -116,6 +125,15 @@
     new ResizeObserver(fit).observe(head);
   }
 
-  run();
-  placeTabs();
+  // Wait briefly for the saved Transcript (credit hours), then build.
+  let started = false;
+  const start = () => { if (started) return; started = true; run(); placeTabs(); };
+  try {
+    chrome.storage.local.get("ffxTranscript", (o) => {
+      const t = o && o.ffxTranscript;
+      if (t && Array.isArray(t.sems)) t.sems.forEach((s) => (s.rows || []).forEach((x) => { if (x.credits > 0) creditsByCode.set(x.code, x.credits); }));
+      start();
+    });
+    setTimeout(start, 800);
+  } catch (_) { start(); }
 })();
