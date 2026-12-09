@@ -14,8 +14,8 @@ A Chrome extension that cleans up the FAST-NU FLEX student portal. It's unoffici
 
 ## Install
 
-- **Chrome / Edge:** [FixForFlex on the Chrome Web Store](__CHROME_STORE_URL__)
-- **Firefox:** [FixForFlex on Firefox Add-ons](__FIREFOX_URL__)
+- **Chrome / Edge:** [FixForFlex on the Chrome Web Store](https://chromewebstore.google.com/detail/fixforflex/lpoiadgibcikiljlhhaampdcbdnjicga)
+- **Firefox:** [FixForFlex on Firefox Add-ons](https://addons.mozilla.org/addon/fixforflex/)
 
 Click **Add to Chrome** (or **Add to Firefox**), then pin it: puzzle icon in the toolbar, then the pin next to FixForFlex. Open FLEX and the new look is there. Notifications are off until you turn them on.
 
