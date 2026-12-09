@@ -15,8 +15,15 @@
     for (const t of path) host = host.querySelector(`:scope > ${t}`) || host;
     return [...host.childNodes];
   }
+  // Options moved in from the parsed copy don't keep the right selection (Chrome ends up on the last one),
+  // so a select is set again: the option marked "selected", else the first, as innerHTML would.
+  const reselect = (sel) => {
+    if (!sel || sel.tagName !== "SELECT" || sel.multiple) return;
+    const i = [...sel.options].findIndex((o) => o.defaultSelected);
+    sel.selectedIndex = i < 0 ? (sel.options.length ? 0 : -1) : i;
+  };
   // Same as el.innerHTML = html
-  globalThis.ffxSetHTML = (el, html) => el.replaceChildren(...parse(html, el.tagName));
+  globalThis.ffxSetHTML = (el, html) => { el.replaceChildren(...parse(html, el.tagName)); reselect(el); };
   // Same as el.insertAdjacentHTML(where, html)
   globalThis.ffxInsertHTML = (el, where, html) => {
     const outside = where === "beforebegin" || where === "afterend";
@@ -25,5 +32,6 @@
     else if (where === "afterbegin") el.prepend(...nodes);
     else if (where === "beforeend") el.append(...nodes);
     else el.after(...nodes);
+    reselect(outside ? el.parentElement : el);
   };
 })();

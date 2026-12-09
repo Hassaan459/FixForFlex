@@ -51,10 +51,13 @@ const FFX_CONTENT_SCRIPTS = [
       "https://flexstudent.nu.edu.pk/Student/StudentMarks*"
     ],
     "js": [
-      "content/marks.js"
+      "content/transcript-data.js",
+      "content/marks.js",
+      "content/sgpa.js"
     ],
     "css": [
-      "content/marks.css"
+      "content/marks.css",
+      "content/sgpa.css"
     ],
     "runAt": "document_idle"
   },
