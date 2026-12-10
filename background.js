@@ -348,6 +348,8 @@ async function signInWindow(roll, pass, minimized) {
 
 // Returns "ok", or why it failed ("check-not-passed" means the Cloudflare check, not the password).
 async function autoLogin(roll, pass, manual) {
+  // A popup Save check (validateSignIn) is using the offscreen document: let it finish first.
+  for (let i = 0; i < 60 && pending && pending.kind === "validate"; i++) await sleep(1000);
   let r = await signInOffscreen(roll, pass);
   if (r === "ok") return r;
   const r2 = await signInWindow(roll, pass, true);
@@ -362,14 +364,104 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   const p = pending;
   if (senderOrigin(sender) !== "https://flexstudent.nu.edu.pk") return;
   p.ready.then(() => {
-    const ours = p === pending && (p.kind === "offscreen"
+    const ours = p === pending && (p.kind !== "tab"
       ? !sender.tab // only the offscreen frame has no tab
       : sender.tab && sender.tab.id === p.tabId && sender.frameId === 0);
     if (!ours) return reply(null);
+    if (p.kind === "validate") return validateMessage(p, msg, reply);
     if (msg.type === "autologin-ready") reply({ roll: p.roll, pass: p.pass });
     else { p.resolve(msg.result); reply(null); }
   });
   return true; // replies after the window's tab id is known
+});
+
+// ---- Checking a sign-in before the popup saves it ----
+// The popup's Save signs in once with the typed roll number and password, but never in your own
+// FLEX session: offscreen/check.html opens FLEX's sign-in page in a credentialless frame, which
+// starts with no cookies and keeps its own until it is closed. So whatever happens there (a wrong
+// password, someone else's account, FLEX ending the session when its sign-in page loads) stays in
+// that frame, and the session in your tabs is never sent or replaced.
+// Results: "ok" (saved), "rejected" (FLEX said no), "check-not-passed" (Cloudflare), "timeout",
+// "unsupported" (this browser can't make that frame, so nothing was tried), "busy", "error".
+async function validateSignIn(roll, pass) {
+  if (IS_FIREFOX || !chrome.offscreen) return { result: "unsupported" };
+  if (pending) return { result: "busy" }; // a background sign-in is running right now
+  const { reported } = expectSignIn("validate", roll, pass); // claims the offscreen document
+  const p = pending;
+  try {
+    // Already known to work: the roll number and password you last signed in to FLEX with.
+    const st = await chrome.storage.local.get(["mwRememberRoll", "mwRememberPass"]);
+    const norm = (r) => String(r || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (st.mwRememberPass && norm(st.mwRememberRoll) === norm(roll) && st.mwRememberPass === pass) return { result: "ok" };
+    await closeOffscreen();
+    await allowFraming(true);
+    await chrome.offscreen.createDocument({
+      url: "offscreen/check.html",
+      reasons: ["IFRAME_SCRIPTING"],
+      justification: "Checks a FLEX roll number and password in an isolated frame before saving them.",
+    });
+    let timer;
+    const out = await Promise.race([reported, new Promise((r) => { timer = setTimeout(() => r("timeout"), 45000); })]);
+    clearTimeout(timer);
+    return { result: out, message: p.message || "" };
+  } catch (_) {
+    return { result: "error" };
+  } finally {
+    if (pending === p) pending = null;
+    await closeOffscreen();
+    try { await allowFraming(false); } catch (_) {}
+  }
+}
+
+// Messages from content/autologin.js in the check frame. The first sign-in page gets the roll
+// number and password; if the sign-in page comes back after Sign In, FLEX turned them down.
+function validateMessage(p, msg, reply) {
+  if (msg.type === "autologin-ready") {
+    if (!p.served) { p.served = true; return reply({ roll: p.roll, pass: p.pass, check: true }); }
+    return reply({ checkDone: true }); // back on the sign-in page: autologin.js reports why
+  }
+  if (msg.type === "autologin-result") {
+    if (msg.result !== "submitted") { p.message = String(msg.message || "").slice(0, 200); p.resolve(msg.result); }
+    return reply(null);
+  }
+  if (msg.type === "autologin-landed" && p.served) {
+    // Left the sign-in page after Sign In. A Cloudflare page isn't an answer; keep waiting.
+    if (msg.state === "signed-in") p.resolve("ok");
+    else if (msg.state === "other") p.resolve("unclear");
+  }
+  reply(null);
+}
+
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!msg || sender.id !== chrome.runtime.id) return;
+  // offscreen/check.js: this browser can't make a credentialless frame, so nothing was loaded.
+  if (msg.type === "validate-frame") {
+    if (pending && pending.kind === "validate" && !msg.ok) pending.resolve("unsupported");
+    return;
+  }
+  if (msg.type === "autologin-landed") {
+    if (!pending || pending.kind !== "validate" || sender.tab) return;
+    if (senderOrigin(sender) !== "https://flexstudent.nu.edu.pk") return;
+    validateMessage(pending, msg, () => {});
+    return;
+  }
+  if (msg.type !== "validate-login" || !String(sender.url || "").startsWith(chrome.runtime.getURL("ui/popup.html"))) return; // the toolbar popup only
+  (async () => {
+    const roll = String(msg.roll || "").trim().toUpperCase();
+    const pass = String(msg.pass || "");
+    if (!roll || !pass) return reply({ result: "error" });
+    // "Save without checking" (offered only when the check couldn't run) skips the check.
+    const res = msg.force ? { result: "saved-unchecked" } : await validateSignIn(roll, pass);
+    // Saved here, not in the popup, so it still happens if the popup was closed meanwhile.
+    if (res.result === "ok" || msg.force) {
+      const set = { flexRoll: roll, flexPass: pass };
+      if (msg.watchEvery) set.watchEvery = Number(msg.watchEvery) || 30;
+      if (res.result === "ok") set.loginBlocked = false;
+      await chrome.storage.local.set(set);
+    }
+    reply(res);
+  })().catch(() => reply({ result: "error" }));
+  return true;
 });
 
 // Remembers how the last check went, for the popup.
