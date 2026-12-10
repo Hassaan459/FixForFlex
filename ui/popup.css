@@ -27,6 +27,10 @@ footer { display: flex; justify-content: space-between; padding: 10px 14px; font
 #login .every { margin-bottom: 6px; }
 #login .every select { width: 130px; }
 .saverow .btn { height: 28px; padding: 0 10px; font-size: 12.5px; }
+/* The note under the form ("Checking with FLEX…", why a sign-in wasn't saved) gets its own row. */
+.saverow { flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.saverow #saved { flex: 1 1 100%; line-height: 1.4; }
+.saverow #saved:empty { display: none; }
 #loginSaved { margin-bottom: 8px; }
 #loginSaved .btn { height: 28px; padding: 0 10px; font-size: 12.5px; }
 .credit a { color: inherit; }

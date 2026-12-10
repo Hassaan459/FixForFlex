@@ -107,22 +107,54 @@ $("showPass").addEventListener("click", () => {
 });
 
 let savedTimer;
-function said(text) {
+// A short note under the form. Problems stay until the next try; "Fill in both." fades.
+function said(text, stay = false) {
   $("saved").textContent = text;
   clearTimeout(savedTimer);
-  savedTimer = setTimeout(() => ($("saved").textContent = ""), 2500);
+  if (!stay) savedTimer = setTimeout(() => ($("saved").textContent = ""), 2500);
 }
 
-$("saveLogin").addEventListener("click", () => {
+// Save checks the roll number and password with FLEX first (background.js validateSignIn), in a
+// hidden frame of its own, so it never signs you out of FLEX. Only a sign-in FLEX accepts is saved.
+const SAY = {
+  rejected: "FLEX didn't accept that roll number and password. Nothing was saved.",
+  "check-not-passed": "Couldn't check with FLEX: its Cloudflare check didn't pass. Nothing was saved.",
+  timeout: "FLEX took too long to answer. Nothing was saved.",
+  unclear: "Couldn't tell whether FLEX accepted it. Nothing was saved.",
+  busy: "FixForFlex is signing in to FLEX right now. Try again in a minute.",
+  unsupported: "This browser can't check a sign-in without signing you out of FLEX, so it wasn't checked.",
+  error: "Couldn't check with FLEX. Nothing was saved.",
+};
+function saveLogin(force) {
   const roll = $("flexRoll").value.trim().toUpperCase();
   const pass = $("flexPass").value;
   if (!roll || !pass) return said("Fill in both.");
   $("flexRoll").value = roll;
-  chrome.storage.local.set({ flexRoll: roll, flexPass: pass, watchEvery: Number($("watchEvery").value) || 30 }, () => {
-    $("flexPass").value = "";
-    showSaved(roll);
+  const b = $("saveLogin");
+  b.disabled = true;
+  $("saveAnyway").hidden = true;
+  b.textContent = force ? "Saving…" : "Checking…";
+  said(force ? "" : "Checking with FLEX…", true);
+  const msg = { type: "validate-login", roll, pass, watchEvery: Number($("watchEvery").value) || 30, force };
+  chrome.runtime.sendMessage(msg, (res) => {
+    b.disabled = false;
+    b.textContent = "Save";
+    const r = (!chrome.runtime.lastError && res && res.result) || "error";
+    if (r === "ok" || r === "saved-unchecked") { // saved by background.js
+      said("");
+      $("flexPass").value = "";
+      return showSaved(roll);
+    }
+    let text = SAY[r] || SAY.error;
+    if (r === "rejected" && res.message) text += ` FLEX said: "${res.message}"`;
+    said(text, true);
+    // Only when the check itself couldn't run: let them save it unchecked if they want.
+    $("saveAnyway").hidden = !["check-not-passed", "timeout", "unclear", "unsupported", "error"].includes(r);
   });
-});
+}
+$("saveLogin").addEventListener("click", () => saveLogin(false));
+$("saveAnyway").addEventListener("click", () => saveLogin(true));
+[$("flexRoll"), $("flexPass")].forEach((el) => el.addEventListener("keydown", (e) => { if (e.key === "Enter" && !$("saveLogin").disabled) saveLogin(false); }));
 $("watchEvery").addEventListener("change", () => chrome.storage.local.set({ watchEvery: Number($("watchEvery").value) || 30 }));
 $("clearLogin").addEventListener("click", () => {
   $("flexRoll").value = "";

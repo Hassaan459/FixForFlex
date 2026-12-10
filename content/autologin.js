@@ -3,15 +3,40 @@
 // frame, or its fallback window), it fills in the roll number and password, waits for the
 // Cloudflare check and clicks Sign In. Otherwise, on a normal tab, it does the same with the
 // sign-in kept by Remember me, if there is one.
+// It also does the popup's Save check (background.js validateSignIn), in a cookie-less frame
+// inside an extension page: there it reports whether FLEX took the roll number and password.
 (() => {
-  if (!document.getElementById("frmlogin")) return;
+  // Inside one of FixForFlex's own hidden pages (Chrome only says so through ancestorOrigins).
+  const inOurFrame = !!(location.ancestorOrigins && [...location.ancestorOrigins].some((o) => o.startsWith("chrome-extension://")));
+  if (!document.getElementById("frmlogin")) {
+    // Not the sign-in page: in the check frame, that means Sign In went somewhere. Say where.
+    if (inOurFrame) {
+      const cloudflare = /just a moment|attention required/i.test(document.title) || !!document.querySelector("#challenge-form, #challenge-running, #cf-wrapper");
+      const signedIn = !!document.querySelector('a[href*="/Login/logout" i], a[href*="dump="]');
+      try { chrome.runtime.sendMessage({ type: "autologin-landed", state: cloudflare ? "cloudflare" : signedIn ? "signed-in" : "other" }); } catch (_) {}
+    }
+    return;
+  }
   try {
     chrome.runtime.sendMessage({ type: "autologin-ready" }, async (creds) => {
-      if (chrome.runtime.lastError || !creds || !creds.roll) return rememberMe();
+      if (chrome.runtime.lastError || !creds) return rememberMe();
+      if (creds.checkDone) return reportRejected(); // the check's sign-in page came back
+      if (!creds.roll) return rememberMe();
       const result = await fillAndSubmit(creds.roll, creds.pass);
       try { chrome.runtime.sendMessage({ type: "autologin-result", result }); } catch (_) {}
     });
   } catch (_) {}
+
+  // FLEX sent the sign-in page back after Sign In: pass on what it says (waiting a moment for
+  // a message shown by its scripts), and whether that was about the Cloudflare check.
+  async function reportRejected() {
+    const shown = () => [...document.querySelectorAll(".alert, .m-alert, .toast-message, .toast, .text-danger, .field-validation-error, .validation-summary-errors, [role=alert], .swal2-content, .swal2-html-container")]
+      .map((el) => (el.textContent || "").replace(/\s+/g, " ").trim()).filter(Boolean).join(" ");
+    let text = shown();
+    for (let i = 0; i < 20 && !text; i++) { await new Promise((r) => setTimeout(r, 100)); text = shown(); }
+    const result = /captcha|robot|cloudflare|turnstile|human verification/i.test(text) ? "check-not-passed" : "rejected";
+    try { chrome.runtime.sendMessage({ type: "autologin-result", result, message: text.slice(0, 200) }); } catch (_) {}
+  }
 
   // Not a background sign-in: if you signed in last time with Remember me ticked (and haven't
   // pressed Logout since), sign in with that here, so FLEX's sign-in page just goes past.
