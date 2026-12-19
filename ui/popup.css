@@ -15,6 +15,37 @@ section > .line { margin-bottom: 10px; }
   box-shadow: inset 3px 0 0 var(--accent);
 }
 .update:hover { background: var(--tint); }
+/* What's new after an update: shown until dismissed with the cross. */
+.whatsnew > .line { margin-bottom: 8px; }
+.whatsnew #whatsNewTitle {
+  font: 700 10.5px/1 var(--bold); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3);
+}
+.whatsnew ul { list-style: none; margin: 0; padding: 0; font-size: 12.5px; line-height: 1.4; color: var(--ink-2); }
+.whatsnew li { position: relative; padding-left: 13px; }
+.whatsnew li + li { margin-top: 5px; }
+.whatsnew li::before {
+  content: ""; position: absolute; left: 0; top: .55em; width: 4px; height: 4px; border-radius: 50%; background: var(--accent);
+}
+.whatsnew .close {
+  border: 0; background: none; color: var(--ink-3); font-size: 11px; line-height: 1; padding: 0;
+  width: 18px; height: 18px; cursor: pointer; flex: none; opacity: .7;
+}
+.whatsnew .close:hover { opacity: 1; color: var(--ink); }
+.android-survey {
+  margin: 10px 14px 0;
+  padding: 10px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+.android-survey-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr 2fr;
+  gap: 6px;
+  margin-top: 8px;
+}
+.android-survey-options .btn { padding: 0 6px; font-size: 12px; }
+.android-survey-info { margin: 6px 0 0; }
+#androidSurveyStatus:not(:empty) { margin-top: 6px; }
 footer { display: flex; justify-content: space-between; padding: 10px 14px; font-size: 12.5px; }
 .credit { padding: 0 14px 10px; line-height: 1.5; font-size: 11.5px; color: var(--ink-3); text-align: center; }
 [hidden] { display: none !important; }
@@ -27,6 +58,10 @@ footer { display: flex; justify-content: space-between; padding: 10px 14px; font
 #login .every { margin-bottom: 6px; }
 #login .every select { width: 130px; }
 .saverow .btn { height: 28px; padding: 0 10px; font-size: 12.5px; }
+/* The note under the form ("Checking with FLEX…", why a sign-in wasn't saved) gets its own row. */
+.saverow { flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.saverow #saved { flex: 1 1 100%; line-height: 1.4; }
+.saverow #saved:empty { display: none; }
 #loginSaved { margin-bottom: 8px; }
 #loginSaved .btn { height: 28px; padding: 0 10px; font-size: 12.5px; }
 .credit a { color: inherit; }

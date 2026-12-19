@@ -4,8 +4,7 @@ A Chrome extension that cleans up the FAST-NU FLEX student portal. It's unoffici
 
 - A readable theme for every FLEX page, in light and dark mode
 - Correct course totals and grand totals on the Marks page
-- Older semesters in the Marks page's semester list, which FLEX leaves out
-- An All semesters page (toolbar popup) with every semester's marks so far, per course
+- An All semesters page (toolbar popup) with the marks so far, per course, for each semester FLEX lists
 - Absences left per course on the Attendance page
 - What-if SGPA/CGPA, target CGPA and retakes on the Transcript page
 - One-click answers on course feedback forms (you still review and submit)

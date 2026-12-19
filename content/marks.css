@@ -88,10 +88,22 @@ html.mw-theme form.mw-sem-form { margin: 0 !important; display: block; }
 html.mw-theme form.mw-sem-form .row { margin: 0 !important; display: block; }
 html.mw-theme form.mw-sem-form .row > div { padding: 0 !important; text-align: left !important; flex: none; max-width: none; width: auto; }
 html.mw-theme body select#SemId { min-width: 150px; height: 34px; font-size: 13.5px !important; }
-/* Grand total: the score sits in the header while closed; when opened it slides out of the header
-   and is shown in the panel with the other figures, so it never appears twice. */
-html.mw-theme .card.mw-grand .card-header .mw-sum { transition: opacity .25s ease, transform .25s ease; }
-html.mw-theme .card.mw-grand .card-header .btn-link:not(.collapsed) .mw-sum { opacity: 0; transform: translateX(12px); pointer-events: none; }
+/* Every section (Grand total, Assignments, Quizzes, ...): the score sits in the header while closed;
+   when opened it slides out of the header, because the panel (Grand total) or the section's own
+   Total row now shows it, so it never appears twice. Closing slides it back in. */
+html.mw-theme .tab-pane .card .card-header .mw-sum,
+html.mw-theme .tab-pane .card .card-header .mw-sum > * { transition: opacity .38s cubic-bezier(.2,.7,.2,1), transform .38s cubic-bezier(.2,.7,.2,1); }
+/* Grand total: the whole score leaves the header (the panel shows all of it) */
+html.mw-theme .tab-pane .card.mw-grand .card-header .btn-link:not(.collapsed) .mw-sum { opacity: 0; transform: translateX(12px); pointer-events: none; }
+/* Other sections: the marks leave, the percentage stays on the line */
+html.mw-theme .tab-pane .card:not(.mw-grand):not(.mw-plan-card):not(.mw-gp-card) .card-header .mw-sum > * { display: inline-block; }
+html.mw-theme .tab-pane .card:not(.mw-grand):not(.mw-plan-card):not(.mw-gp-card) .card-header .btn-link:not(.collapsed) .mw-sum > :not(.mw-pct) { opacity: 0; transform: translateX(12px); }
+/* Closing: the marks come back only after the Best-of control has glided out of their way */
+html.mw-theme .tab-pane .card:not(.mw-grand):not(.mw-plan-card):not(.mw-gp-card) .card-header .btn-link.collapsed .mw-sum > :not(.mw-pct) { transition-delay: .22s; }
+/* The section name eases toward the accent while its section is open */
+html.mw-theme .tab-pane .card .card-header .btn-link .mw-sec-name { transition: color .38s cubic-bezier(.2,.7,.2,1); }
+html.mw-theme .tab-pane .card:not(.mw-grand) .card-header .btn-link:not(.collapsed) .mw-sec-name { color: #0077a8; }
+html.mw-theme.mw-dark .tab-pane .card:not(.mw-grand) .card-header .btn-link:not(.collapsed) .mw-sec-name { color: var(--accent); }
 html.mw-theme .card.mw-grand .mw-stats.mw-stats-raw { grid-template-columns: 1.5fr 1fr 2fr; }
 
 /* Panel header: "Student Marks" and the course codes share one baseline */
@@ -231,5 +243,5 @@ html.mw-theme .card .table .mw-bo-in { width: 72px; height: 30px; font-size: 14.
 html.mw-theme tr.mw-bo-drop > td.mw-bo-edit { text-decoration: none; }
 html.mw-theme tr.mw-bo-drop .mw-bo-in { color: var(--ink-3); text-decoration: line-through; }
 /* Best-of dropdown in the section header, left of the total */
-html.mw-theme .card .card-header .mw-bo.mw-bo-head { position: absolute; top: 50%; transform: translateY(-50%); z-index: 3; padding: 0; }
+html.mw-theme .card .card-header .mw-bo.mw-bo-head { position: absolute; top: 50%; transform: translateY(-50%); z-index: 3; padding: 0; transition: right .38s cubic-bezier(.2,.7,.2,1); }
 .mw-bo.mw-bo-head .mw-bo-sel { height: 28px; }

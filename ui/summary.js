@@ -1,10 +1,9 @@
-// FixForFlex: All semesters page. Reads every semester's FLEX marks page with the user's own FLEX
-// sign-in (FLEX serves any term at /Student/StudentMarks?semid=YYYYT, T: 1 Spring, 2 Summer, 3 Fall)
-// and shows marks obtained out of the weightage published so far, per course.
+// FixForFlex: All semesters page. Reads the FLEX marks page of each term in FLEX's own semester list
+// (/Student/StudentMarks?semid=YYYYT, T: 1 Spring, 2 Summer, 3 Fall) with the user's own FLEX sign-in
+// and shows marks obtained out of the weightage published so far, per course. FLEX answers
+// "Access Denied" for terms it no longer lists, so only the listed terms are read.
 const BASE = "https://flexstudent.nu.edu.pk";
-const RECENT_MS = 6 * 3600 * 1000;      // terms FLEX still lists: marks can still change
-const OLD_MS = 30 * 24 * 3600 * 1000;   // older terms: final
-const WEEK = 7 * 24 * 3600 * 1000;
+const FRESH_MS = 6 * 3600 * 1000; // marks can still change, so a term is read again after this
 const TERMS = { 1: "Spring", 2: "Summer", 3: "Fall" };
 
 const $ = (id) => document.getElementById(id);
@@ -26,25 +25,6 @@ async function page(id) {
   const doc = new DOMParser().parseFromString(await res.text(), "text/html");
   if (doc.querySelector('input[type="password"]')) throw new Error("signed out");
   return doc;
-}
-
-// Same walk as content/semesters.js, sharing its saved list: back from the oldest listed term,
-// stopping after 6 empty terms in a row.
-async function olderSemesters(oldest) {
-  const { olderSemesters: c } = await store.get("olderSemesters");
-  if (c && c.oldest === oldest && Date.now() - c.at < WEEK) return c.list;
-  let year = +oldest.slice(0, 4), term = +oldest.slice(4), empty = 0;
-  const back = () => { if (--term < 1) { term = 3; year--; } };
-  const list = [];
-  back();
-  while (empty < 6 && year >= 2015) {
-    const id = `${year}${term}`;
-    const courses = [...(await page(id)).querySelectorAll(".nav-tabs a")].map((a) => a.textContent.trim()).filter(Boolean);
-    if (courses.length) { list.push({ id, courses }); empty = 0; } else empty++;
-    back();
-  }
-  await store.set({ olderSemesters: { oldest, at: Date.now(), list } });
-  return list;
 }
 
 // Per course: FLEX's own Total row of every section (so "best of N" matches FLEX), Grand Total skipped.
@@ -104,10 +84,7 @@ async function load(force) {
       message(`<b>Sign in to FLEX first.</b><br>Open <a href="${BASE}" target="_blank" rel="noopener">flexstudent.nu.edu.pk</a>, sign in, then press Refresh.`);
       return;
     }
-    message("Looking for older semesters…");
-    const older = (await olderSemesters(String(Math.min(...listed.map(Number))))).map((s) => s.id);
-    const ids = [...new Set([...listed, ...older])].sort((a, b) => b - a);
-    const recent = new Set(listed);
+    const ids = [...new Set(listed)].sort((a, b) => b - a);
 
     const { semesterTotals: saved } = await store.get("semesterTotals");
     const cache = saved || {};
@@ -118,7 +95,7 @@ async function load(force) {
       while (next < ids.length) {
         const id = ids[next++];
         const hit = cache[id];
-        const fresh = hit && Date.now() - hit.at < (recent.has(id) ? RECENT_MS : OLD_MS) && !(force && recent.has(id));
+        const fresh = hit && Date.now() - hit.at < FRESH_MS && !force;
         try {
           if (!fresh) cache[id] = { at: Date.now(), courses: courseTotals(await page(id)) };
           results[id] = cache[id].courses;

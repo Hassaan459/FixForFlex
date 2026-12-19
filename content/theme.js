@@ -38,8 +38,11 @@
       e.preventDefault();
       e.stopPropagation();
       saved = root.classList.contains("mw-dark") ? "light" : "dark";
-      apply(saved);
-      paint();
+      // Cross-fade between modes where the browser supports it, unless reduced motion is asked for
+      const swap = () => { apply(saved); paint(); };
+      const still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (document.startViewTransition && !still) document.startViewTransition(swap);
+      else swap();
       try { localStorage.setItem(KEY, saved); } catch (_) {}
       try { chrome.storage.local.set({ [KEY]: saved }); } catch (_) {}
     });

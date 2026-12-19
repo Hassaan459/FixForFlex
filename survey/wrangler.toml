@@ -1,0 +1,8 @@
+name = "fixforflex-survey"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "fixforflex-survey"
+database_id = "7c9ed8a3-ad45-4fed-979c-7c25ba82f1f1"

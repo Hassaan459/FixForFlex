@@ -16,3 +16,4 @@ desktop.ini
 dist/
 *.crx
 *.pem
+.wrangler/

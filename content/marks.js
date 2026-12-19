@@ -1,7 +1,6 @@
 // Marks Watcher: fixes the totals on the FLEX StudentMarks page, inside FLEX's own sections.
-//  - Each category's totals come from FLEX's own "Total" row, unchanged, so "best of N"
-//    sections (e.g. best 7 of 11 quizzes) match FLEX exactly.
-//  - "Grand Total Marks" is always open and filled in, using FLEX's own class stats request.
+//  - Categories with a Best Of picker are calculated from the assessment rows.
+//  - The grand total includes the recalculated categories and FLEX's course min/max when available.
 (() => {
   "use strict";
 
@@ -32,13 +31,14 @@
     if (col.obtained == null || col.total == null || col.weight == null) return null;
     const r = { weight: 0, earned: 0, classEarned: 0, classWeight: 0, gradedWeight: 0, rawObt: 0, rawOut: 0, rawClass: 0, rawClassOut: 0, pendingW: 0, table };
 
+    const ws = [];
     table.querySelectorAll("tr.calculationrow").forEach((tr) => {
       const cells = tr.children;
       const w = num(txt(cells[col.weight]));
       const o = num(txt(cells[col.obtained]));
       const t = num(txt(cells[col.total]));
       const a = col.avg != null ? num(txt(cells[col.avg])) : NaN;
-      if (Number.isFinite(w)) r.weight += w;
+      if (Number.isFinite(w)) { r.weight += w; ws.push(w); }
       if (!(Number.isFinite(t) && t > 0)) return;
       // Class average: every item the class has an average for (not blank, "-" or 0),
       // whether or not you have a mark on it yet.
@@ -58,7 +58,20 @@
     r.unweighted = r.weight === 0 && r.rawOut > 0;
     const foot = table.querySelector('tr[class^="totalColumn_"]');
     const cell = (sel) => (foot ? foot.querySelector(sel) : null);
-    const flexW = num(txt(cell(".totalColweightage")));
+    let flexW = num(txt(cell(".totalColweightage")));
+    // FLEX's Total weightage can disagree with the rows' own weightages (3 x 3.33 shown as 9). Unless it is a
+    // real "best of N" (equal rows, Total a whole number of them), the rows' weightages added up are the truth.
+    if (foot && flexW > 0 && !r.unweighted && ws.length) {
+      const sum = ws.reduce((a, b) => a + b, 0), wq = ws[0];
+      const equal = wq > 0 && ws.every((x) => Math.abs(x - wq) <= 0.011);
+      const nq = equal ? flexW / wq : NaN;
+      const bestOf = equal && Math.abs(nq - Math.round(nq)) < 0.1 && Math.round(nq) < ws.length;
+      if (!bestOf && Math.abs(flexW - sum) > Math.max(0.05, sum * 0.005)) {
+        flexW = Math.abs(sum - Math.round(sum)) < 0.06 && sum > 0.5 ? Math.round(sum) : +sum.toFixed(2);
+        const c = cell(".totalColweightage");
+        if (c) { c.textContent = String(flexW); foot.title = "FLEX's own Total weightage didn't match the rows, so this adds up the rows' weightages"; }
+      }
+    }
     const flexO = num(txt(cell(".totalColObtMarks")));
     if (foot && r.unweighted) {
       const set = (sel, v) => { const c = cell(sel); if (c) c.textContent = v; };
@@ -184,7 +197,7 @@
     btn.textContent = "";
     ffxInsertHTML(btn, "beforeend", `<span class="mw-sec-name"></span><span class="mw-sum">${sumInner(r)}</span>`);
     btn.querySelector(".mw-sec-name").textContent = name;
-    const frac = r.unweighted ? NaN : (r.gradedWeight ? r.earned / r.gradedWeight : NaN);
+    const frac = r.unweighted ? (r.rawOut ? r.rawObt / r.rawOut : NaN) : (r.gradedWeight ? r.earned / r.gradedWeight : NaN);
     addPct(btn, frac);
   }
   const RAW_SECTIONS = /project|sessional|mid|final/i;
@@ -200,16 +213,15 @@
 
   // ---- Best of N ----
   // Sections like Quiz or Assignment get a "Best of" picker inside them: choose how many count, and your
-  // worst marks drop out. Each counted item is worth the section's weightage / N, which is how best-of works,
-  // so the absolutes don't depend on each row's own weightage. Messy rows are handled:
+  // worst marks drop out. When filtering to fewer than all items, each kept item has equal weight.
+  // Messy rows are handled:
   //  - a row with no "Out of" is an empty placeholder: ignored (and not offered as a quiz).
   //  - a row with weightage 0 or none (FLEX adds Quiz 7-9 at 0 later) still counts as a quiz.
   //  - "-" or a blank mark isn't graded yet: never counted, never dropped. When the class has an average
   //    but you have no mark (absent, or not entered yet) it's labelled, still not counted.
   //  - "Absent" (or "A") typed as the mark counts as 0, so it's the first to drop.
   //  - N bigger than what's marked so far: nothing drops yet, the rest is still to come.
-  // "No Best Of" (the default) leaves FLEX's own numbers, including its own best-of, untouched. A chosen N
-  // always starts from the rows, never from FLEX's already-dropped total, so nothing is dropped twice.
+  // "No Best Of" includes every assessment. Older saved full-count selections use the same rule.
   // Saved per semester, course and section.
   const BO_KEY = "mwBestOf";
   const ABSENT = /^(a|abs|absent)$/i;
@@ -220,6 +232,7 @@
     try { localStorage.setItem(BO_KEY, JSON.stringify(all)); } catch (_) {}
   };
   const BO_FIELDS = ["weight", "earned", "gradedWeight", "classEarned", "classWeight", "rawObt", "rawOut", "rawClass", "rawClassOut", "rowWeight", "pendingW"];
+  const boSelection = (n, length) => Number.isInteger(n) && n > 0 && n < length ? n : 0;
 
   // Reads the rows. Kept apart from the DOM work so it can be tested on its own.
   // Column positions. The headers may already be shortened by tidyTable ("Out of", "Class avg").
@@ -249,70 +262,47 @@
       if (absent) o = 0;
       const w = col.weight != null ? num(txt(c[col.weight])) : NaN;
       const a = col.avg != null ? num(txt(c[col.avg])) : NaN;
-      out.push({ tr, i, name: txt(c[0]).replace(/\s+$/, "") || `Item ${i + 1}`, t, o, w: Number.isFinite(w) ? w : 0, a: Number.isFinite(a) && a > 0 ? a : NaN, graded: Number.isFinite(o), absent });
+      out.push({ tr, i, name: txt(c[0]).replace(/\s+$/, "") || `Item ${i + 1}`, t, o, w: Number.isFinite(w) ? w : 0, a, graded: Number.isFinite(o), absent });
     });
     return out;
   }
 
-  // FLEX doing best-of itself: every row has the same weightage and the marked ones add up to more than
-  // its Total row (e.g. 11 quizzes x 1.25 for a section worth 10 = best 8).
-  function boFlexN(rows, flexW) {
-    const pos = rows.filter((x) => x.w > 0);
-    if (!pos.length || !(flexW > 0)) return null;
-    const wq = pos[0].w;
-    if (pos.some((x) => Math.abs(x.w - wq) > 0.011)) return null;
-    const gradedW = pos.filter((x) => x.graded).reduce((s, x) => s + x.w, 0);
-    if (gradedW <= flexW * 1.02) return null;
-    const n = Math.round(flexW / wq);
-    return n >= 1 && n < rows.length ? { n, wq } : null;
-  }
-
-  // Works out best N. sectionW: the section's weightage (0 = not set, raw marks are ranked instead).
-  function boCompute(rows, n, sectionW) {
-    const usable = rows.filter((x) => x.graded);
-    const ranked = usable.map((x) => ({ x, p: x.o / x.t })).sort((a, b) => b.p - a.p || a.x.i - b.x.i);
-    const k = Math.min(n, ranked.length);
-    const counted = ranked.slice(0, k).map((e) => e.x), dropped = ranked.slice(k).map((e) => e.x);
-    const per = sectionW > 0 ? sectionW / n : 0;
+  function boCompute(rows, selection, sectionW) {
+    const n = boSelection(selection, rows.length) || rows.length;
+    const all = n === rows.length;
+    const ranked = (field) => rows.filter((x) => Number.isFinite(x[field]))
+      .sort((a, b) => b[field] / b.t - a[field] / a.t || a.i - b.i);
+    const marks = ranked("o");
+    const counted = marks.slice(0, n), dropped = marks.slice(n);
+    // When every item counts, preserve configured relative weights if each item has one.
+    // FLEX can give later quizzes zero weight. Split the section evenly to include those quizzes.
+    const rowWeight = all && rows.every((x) => x.w > 0) ? rows.reduce((s, x) => s + x.w, 0) : 0;
+    const per = sectionW / n;
+    const weightFor = (x) => rowWeight ? sectionW * x.w / rowWeight : per;
     const res = {
-      counted, dropped, per, usable: usable.length,
-      noMark: rows.filter((x) => !x.graded && Number.isFinite(x.a)),
-      weight: sectionW, gradedWeight: per * k,
-      earned: counted.reduce((s, x) => s + (x.o / x.t) * per, 0),
+      counted, dropped, weightFor,
+      weight: sectionW, gradedWeight: counted.reduce((s, x) => s + weightFor(x), 0),
+      earned: counted.reduce((s, x) => s + (x.o / x.t) * weightFor(x), 0),
       rawObt: counted.reduce((s, x) => s + x.o, 0), rawOut: counted.reduce((s, x) => s + x.t, 0),
       rawClass: 0, rawClassOut: 0, classEarned: 0, classWeight: 0,
     };
     // For the GPA Planner: the section's full weight, and what's still to come (N not reached yet).
     res.rowWeight = sectionW; res.pendingW = Math.max(0, sectionW - res.gradedWeight);
-    counted.forEach((x) => { if (Number.isFinite(x.a)) { res.rawClass += x.a; res.rawClassOut += x.t; } });
-    // Class average: nobody knows the class's best N, so it's the class's average share on every item that
-    // has one, applied to the weight counted so far.
-    const withAvg = rows.filter((x) => Number.isFinite(x.a));
-    if (withAvg.length && res.gradedWeight > 0) {
-      const frac = withAvg.reduce((s, x) => s + x.a / x.t, 0) / withAvg.length;
-      res.classEarned = frac * res.gradedWeight; res.classWeight = res.gradedWeight;
-    }
+    // FLEX exposes per-assessment averages. Rank those independently of the student's marks.
+    ranked("a").slice(0, n).forEach((x) => {
+      const w = weightFor(x);
+      res.rawClass += x.a;
+      res.rawClassOut += x.t;
+      res.classEarned += (x.a / x.t) * w;
+      res.classWeight += w;
+    });
     return res;
   }
 
   function sumInner(r) {
     return r.unweighted
-      ? (r.rawOut ? `<b>${+r.rawObt.toFixed(2)}</b><span class="mw-of"> / ${+r.rawOut.toFixed(2)} marks · ${((r.rawObt / r.rawOut) * 100).toFixed(0)}%</span>` : `<span class="mw-of">Not graded yet</span>`)
+      ? (r.rawOut ? `<b>${+r.rawObt.toFixed(2)}</b><span class="mw-of"> / ${+r.rawOut.toFixed(2)} marks</span>` : `<span class="mw-of">Not graded yet</span>`)
       : r.gradedWeight ? `<b>${fmt(r.earned)}</b><span class="mw-of"> / ${fmt(r.gradedWeight)}</span>` : `<span class="mw-of">Not graded yet</span>`;
-  }
-
-  // Every row counted at its own weightage (what FLEX does without best-of), from the rows you can edit.
-  function boWeighted(rows, sectionW) {
-    const res = { weight: sectionW, earned: 0, gradedWeight: 0, rawObt: 0, rawOut: 0, rawClass: 0, rawClassOut: 0, classEarned: 0, classWeight: 0, dropped: [] };
-    rows.forEach((x) => {
-      if (Number.isFinite(x.a)) { res.classEarned += (x.a / x.t) * x.w; res.classWeight += x.w; }
-      if (!x.graded) return;
-      res.rawObt += x.o; res.rawOut += x.t;
-      if (Number.isFinite(x.a)) { res.rawClass += x.a; res.rawClassOut += x.t; }
-      res.earned += (x.o / x.t) * x.w; res.gradedWeight += x.w;
-    });
-    res.rowWeight = sectionW; res.pendingW = Math.max(0, sectionW - res.gradedWeight);
-    return res;
   }
 
   // The dropdown sits above the section's table; dropped rows get a "Dropped" tag. Each row's obtained marks
@@ -329,32 +319,42 @@
     const key = `${sem}|${pane.id}|${secName || (coll && coll.id) || ""}`;
     const noun = /quiz/i.test(secName) ? ["quiz", "quizzes"] : /assign/i.test(secName) ? ["assignment", "assignments"] : ["item", "items"];
 
-    const base = {};
-    BO_FIELDS.forEach((f) => { base[f] = r[f]; });
-    const flex = r.fromFlex ? boFlexN(rows, base.weight) : null;
     // Section weightage (e.g. 10 for Quizzes), which best N splits evenly over only the N kept: FLEX's Total row
     // when it has one (the rows' own weightages can add up to more, or leave later quizzes at 0), otherwise the
     // rows' weightages added up.
     const posW = rows.reduce((s, x) => s + x.w, 0);
-    const flexTotal = r.fromFlex && Number.isFinite(base.weight) && base.weight > 0 ? base.weight : 0;
+    const flexTotal = r.fromFlex && r.weight > 0 ? r.weight : 0;
     // FLEX's Total can also be just the marked rows so far (some still to come): then the rows' total is the
     // section's weightage.
     const gradedRowsW = rows.reduce((s, x) => s + (x.graded ? x.w : 0), 0);
     const pendingRowsW = posW - gradedRowsW;
     const totalIsMarkedOnly = flexTotal > 0 && pendingRowsW > 0.01 && Math.abs(flexTotal - gradedRowsW) <= Math.max(0.05, gradedRowsW * 0.01);
-    let sectionW = flex ? flexTotal || flex.n * flex.wq : totalIsMarkedOnly ? posW : flexTotal || posW;
-    if (r.unweighted) sectionW = 0;
+    let sectionW = totalIsMarkedOnly ? posW : flexTotal || posW;
+    r.unweighted = sectionW === 0;
     if (Math.abs(sectionW - Math.round(sectionW)) < 0.06 && sectionW > 0.5) sectionW = Math.round(sectionW); // 6 x 1.66 = 9.96 is a 10
     // For the GPA Planner: the rows as FLEX has them, before anything here changes them.
-    r.bo = { rows: rows.map(({ name, o, t, w, a, graded, absent }) => ({ name, o, t, w, a, graded, absent })), sectionW, flexN: flex ? flex.n : 0, base: { ...base }, n: 0 };
+    r.bo = { rows: rows.map(({ name, o, t, w, a, graded, absent }, i) => ({ name, o, t, w, a, graded, absent, i })), sectionW, n: 0 };
 
-    // Total row cells, to change and to put back exactly as they were.
-    const foot = table.querySelector('tr[class^="totalColumn_"]');
-    const cells = {};
-    if (foot) [["w", ".totalColweightage"], ["o", ".totalColObtMarks"], ["a", ".totalColAverageMarks"]].forEach(([k, sel]) => {
-      const c = foot.querySelector(sel);
-      if (c) cells[k] = { c, html: c.innerHTML };
+    const col = boCols(table);
+    let foot = table.querySelector(".mw-total-row, tr[class^='totalColumn_']");
+    if (!foot) {
+      foot = (table.tBodies[0] || table.createTBody()).insertRow();
+      foot.classList.add("mw-own-total");
+      [...table.tHead.rows[0].cells].forEach(() => foot.insertCell());
+      foot.cells[0].textContent = "Total";
+    }
+    foot.classList.add("mw-total-row");
+    const columns = {};
+    let index = 0;
+    [...foot.cells].forEach((cell) => {
+      if (cell.colSpan === 1) columns[index] = cell;
+      index += cell.colSpan;
     });
+    const cells = {
+      w: foot.querySelector(".totalColweightage") || columns[col.weight],
+      o: foot.querySelector(".totalColObtMarks") || columns[col.obtained],
+      a: foot.querySelector(".totalColAverageMarks") || columns[col.avg],
+    };
 
     const bar = document.createElement("div");
     bar.className = "mw-bo";
@@ -363,8 +363,7 @@
     sel.setAttribute("aria-label", `How many ${noun[1]} count`);
     const opt = (v, t) => { const o = document.createElement("option"); o.value = String(v); o.textContent = t; sel.appendChild(o); };
     opt(0, "No Best Of");
-    if (flex) sel.title = `With No Best Of, FLEX's own count (best ${flex.n}) is used`;
-    for (let i = 1; i <= rows.length; i++) opt(i, `Best ${i} of ${rows.length}`);
+    for (let i = 1; i < rows.length; i++) opt(i, `Best ${i} of ${rows.length}`);
     bar.append(sel);
     // In the section's header, just left of its total (or of the Grade Planner's box while that's open).
     // It sits on top of the header rather than inside its button, so using it doesn't open or close the section.
@@ -373,12 +372,23 @@
       bar.classList.add("mw-bo-head");
       header.appendChild(bar);
       const place = () => {
-        const anchor = header.querySelector(".mw-wi-cat") || header.querySelector(".mw-sum");
+        // While the section is open its marks fade out of the header and only the percentage stays,
+        // so the control moves up beside the percentage (marks.css glides it there).
+        const btn = header.querySelector(".btn-link");
+        const open = btn && !btn.classList.contains("collapsed");
+        const pct = open && !header.querySelector(".mw-wi-cat") && header.querySelector(".mw-sum .mw-pct");
+        const anchor = header.querySelector(".mw-wi-cat") || pct || header.querySelector(".mw-sum");
         if (!anchor || !header.getClientRects().length) return;
-        const h = header.getBoundingClientRect(), a = anchor.getBoundingClientRect();
-        bar.style.right = Math.max(0, h.right - a.left + 14) + "px";
+        // The percentage is right-aligned in a fixed-width box: measure its text, not the box
+        let left = anchor.getBoundingClientRect().left;
+        if (pct && pct.firstChild) { const r = document.createRange(); r.selectNodeContents(pct); left = r.getBoundingClientRect().left; }
+        const h = header.getBoundingClientRect();
+        // Opening: wait for the marks to fade before moving in. Closing: move first (marks.css delays the marks).
+        bar.style.transitionDelay = pct ? "140ms" : "0ms";
+        bar.style.right = Math.max(0, h.right - left + (pct ? 16 : 14)) + "px";
       };
-      new MutationObserver(() => requestAnimationFrame(place)).observe(header, { childList: true, subtree: true, characterData: true });
+      new MutationObserver(() => requestAnimationFrame(place))
+        .observe(header, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class"] });
       if (window.ResizeObserver) new ResizeObserver(place).observe(header);
       requestAnimationFrame(place);
     } else table.before(bar);
@@ -387,7 +397,6 @@
     const edits = new Map();
     let n = 0, planner = false;
     const editable = () => n > 0 || planner;
-    const col = boCols(table);
     const eff = () => rows.map((x) => {
       if (!edits.has(x.i)) return x;
       const o = edits.get(x.i);
@@ -435,14 +444,33 @@
     const unpaint = () => rows.forEach((x) => {
       x.tr.classList.remove("mw-bo-drop");
       x.tr.querySelectorAll(".mw-bo-tag").forEach((t) => t.remove());
+      const wc = col.weight != null ? x.tr.children[col.weight] : null;
+      if (wc && wc._mwWHtml != null) { ffxSetHTML(wc, wc._mwWHtml); wc._mwWHtml = null; wc.removeAttribute("title"); }
     });
-    const setCell = (k, v) => { if (cells[k]) cells[k].c.textContent = v; };
+    const paintWeights = (res, count) => {
+      if (col.weight == null) return;
+      const open = count - res.counted.length;
+      const kept = new Set(res.counted.map((y) => y.i)), drop = new Set(res.dropped.map((y) => y.i));
+      rows.forEach((x) => {
+        const wc = x.tr.children[col.weight];
+        if (!wc) return;
+        if (wc._mwWHtml == null) wc._mwWHtml = wc.innerHTML;
+        let w, why;
+        if (kept.has(x.i)) { w = res.weightFor(x); why = "Counted"; }
+        else if (drop.has(x.i)) { w = 0; why = `Dropped: outside your best ${count}`; }
+        else if (open) { w = res.weightFor(x); why = `Pending: worth ${+w.toFixed(2)} once marked`; }
+        else { w = 0; why = `Pending: counts if it beats one of your best ${count}`; }
+        wc.textContent = String(+w.toFixed(2));
+        wc.title = why;
+      });
+    };
+    const setCell = (k, v) => { if (cells[k]) cells[k].textContent = v; };
     const paintSum = () => {
       // Looked up each time: the header button is swapped for a copy once the page is set up.
       const sum = table.closest(".card")?.querySelector(".card-header .mw-sum");
       if (!sum) return;
       ffxSetHTML(sum, sumInner(r));
-      const frac = r.unweighted ? NaN : (r.gradedWeight ? r.earned / r.gradedWeight : NaN);
+      const frac = r.unweighted ? (r.rawOut ? r.rawObt / r.rawOut : NaN) : (r.gradedWeight ? r.earned / r.gradedWeight : NaN);
       if (Number.isFinite(frac)) { const pct = Math.round(frac * 100); ffxInsertHTML(sum, "beforeend", `<span class="mw-pct${pct < 50 ? " mw-pct-low" : ""}">${pct}%</span>`); }
     };
 
@@ -450,45 +478,34 @@
     const recalc = () => {
       unpaint();
       bar.classList.toggle("mw-bo-on", !!n);
-      r.bestOf = n;
-      if (!n && !edits.size) {
-        BO_FIELDS.forEach((f) => { r[f] = base[f]; });
-        Object.values(cells).forEach(({ c, html }) => ffxSetHTML(c, html));
-        paintSum();
-        return;
-      }
-      const list = eff();
-      // No best-of picked but marks typed: FLEX's own best-of if it does one, else every row at its weightage.
-      const res = n ? boCompute(list, n, sectionW) : flex ? boCompute(list, flex.n, sectionW) : boWeighted(list, sectionW);
-      BO_FIELDS.forEach((f) => { if (res[f] != null) r[f] = res[f]; });
-      if (r.unweighted) r.weight = 0;
-      // The teacher's own N with nothing typed: FLEX's numbers stay exactly as FLEX shows them (its rounding
-      // can differ a little); only the dropped rows get tagged.
-      const keepFlex = flex && n === flex.n && !edits.size;
-      if (keepFlex) {
-        BO_FIELDS.forEach((f) => { r[f] = base[f]; });
-        Object.values(cells).forEach(({ c, html }) => ffxSetHTML(c, html));
-      }
-      sel.title = n && !r.unweighted ? `Best ${n}: the ${+sectionW.toFixed(2)} weightage is split over the ${n} kept, ${+(sectionW / n).toFixed(2)} each` : (flex ? `With No Best Of, FLEX's own count (best ${flex.n}) is used` : "");
-      if (n) res.dropped.forEach((x) => {
+      const count = n || rows.length;
+      const res = boCompute(eff(), n, sectionW);
+      BO_FIELDS.forEach((f) => { r[f] = res[f]; });
+      sel.title = count === rows.length ? `All ${noun[1]} count` : `Counts the top ${count} by percentage`;
+      res.dropped.forEach((x) => {
         x.tr.classList.add("mw-bo-drop");
         const s = document.createElement("span");
         s.className = "mw-bo-tag"; s.textContent = "Dropped";
         x.tr.children[0].appendChild(s);
       });
-      if (keepFlex) { /* FLEX's Total row as it is */ } else if (r.unweighted) {
+      if (r.unweighted) {
+        setCell("w", "Not set");
         setCell("o", res.rawOut ? `${+res.rawObt.toFixed(2)} / ${+res.rawOut.toFixed(2)}` : "-");
-        if (res.rawClassOut) setCell("a", fmt(res.rawClass));
+        setCell("a", res.rawClassOut ? fmt(res.rawClass) : "");
       } else {
-        setCell("w", String(+res.gradedWeight.toFixed(2)));
+        setCell("w", String(+sectionW.toFixed(2)));
         setCell("o", res.gradedWeight ? String(+res.earned.toFixed(2)) : "-");
         setCell("a", res.classWeight ? fmt(res.classEarned) : "");
       }
+      const open = count - res.counted.length;
+      if (cells.o) cells.o.title = open ? `${open} assessments pending` : "";
+      if (cells.a) cells.a.title = `Based on the top ${count} available class averages by percentage`;
+      if (!r.unweighted) paintWeights(res, count);
       paintSum();
     };
 
     const apply = (v) => {
-      n = Math.max(0, Math.min(rows.length, v | 0));
+      n = boSelection(v, rows.length);
       sel.value = String(n);
       r.bo.n = n;
       if (!editable()) edits.clear();
@@ -497,13 +514,12 @@
     };
 
     sel.addEventListener("change", () => {
-      const v = +sel.value || 0;
+      const v = boSelection(+sel.value, rows.length);
       boSave(key, v);
       apply(v);
       onChange && onChange();
     });
     ["click", "mousedown", "keydown"].forEach((ev) => bar.addEventListener(ev, (e) => e.stopPropagation()));
-    if (!r.unweighted && !(sectionW > 0)) { bar.remove(); return; } // no weightage and no marks to rank: nothing to do
     // The Grade Planner opening or closing (open: boxes in the rows; closed: they go unless best-of is on).
     r.boHooks = {
       planner(on) {
@@ -523,15 +539,9 @@
         onChange && onChange();
       },
     };
-    // Nothing picked yet and the teacher already counts best N (FLEX's Total matches the best N rows): start
-    // on that N, so the dropped rows show. The totals are FLEX's own either way.
     const saved = boLoad()[key];
-    let start = Number.isFinite(saved) ? saved : 0;
-    if (saved == null && flex && Number.isFinite(base.earned)) {
-      const res = boCompute(rows, flex.n, sectionW);
-      if (Math.abs(res.earned - base.earned) <= Math.max(0.05, base.earned * 0.01)) start = flex.n;
-    }
-    apply(start);
+    apply(saved);
+    if (saved != null && saved !== n) boSave(key, n);
   }
 
   // ---- Grade Planner ----
@@ -767,7 +777,7 @@
     el.style.overflow = "hidden";
     const anim = el.animate(
       [{ height: from + "px", opacity: open ? 0.4 : 1 }, { height: to + "px", opacity: open ? 1 : 0.4 }],
-      { duration: Math.min(480, 320 + full / 6), easing: "cubic-bezier(.4,0,.2,1)" }
+      { duration: Math.min(700, 460 + full / 5), easing: "cubic-bezier(.4,0,.2,1)" }
     );
     el._mwAnim = anim;
     anim.onfinish = () => { el.style.overflow = ""; el._mwAnim = null; if (!open) el.classList.add("mw-closed"); };
@@ -818,7 +828,7 @@
       classEarned += r.classEarned; classWeight += r.classWeight;
       rawObt += r.rawObt; rawOut += r.rawOut; rawClass += r.rawClass; rawClassOut += r.rawClassOut;
     });
-    const raw = weight === 0 && rawOut > 0; // no weightages anywhere in this course yet
+    const raw = weight === 0 && (rawOut > 0 || cats.some((r) => r.unweighted)); // no weightages anywhere in this course yet
     // Hand the course's sections to the GPA Planner tab (content/sgpa.js).
     try {
       MARKS.courses.push({
@@ -829,7 +839,7 @@
             name: head ? txt(head.querySelector(".mw-sec-name") || head) : "Section",
             weight: r.weight, gradedWeight: r.gradedWeight, earned: r.earned, rawObt: r.rawObt, rawOut: r.rawOut,
             rowWeight: r.rowWeight, pendingW: r.pendingW,
-            bo: r.bo && !r.unweighted && r.bo.sectionW > 0 ? { ...r.bo, n: r.bestOf || 0 } : null,
+            bo: r.bo && !r.unweighted && r.bo.sectionW > 0 ? r.bo : null,
           };
         }),
       });
@@ -872,7 +882,7 @@
     ffxSetHTML(stats, raw ? `
       <div class="mw-stat mw-stat-main"><div class="mw-k">Your marks</div>
         <div class="mw-v">${n2(rawObt)}<span class="mw-of"> / ${n2(rawOut)}</span></div>
-        <div class="mw-n">${((rawObt / rawOut) * 100).toFixed(1)}%</div></div>
+        <div class="mw-n">${rawOut ? ((rawObt / rawOut) * 100).toFixed(1) + "%" : "No marks yet"}</div></div>
       <div class="mw-stat mw-raw-avg"><div class="mw-k">Class average</div><div class="mw-v">${rawClassOut ? n2(rawClass) : "–"}</div>
         <div class="mw-n ${Math.abs(rawObt - rawClass) < 1 ? "" : rawObt >= rawClass ? "mw-up" : "mw-down"}">${rawClassOut ? (rawObt >= rawClass ? `You're ${n2(rawObt - rawClass)} above` : `You're ${n2(rawClass - rawObt)} below`) : "&nbsp;"}</div></div>
       <div class="mw-stat mw-note"><div class="mw-k">Weightage not set yet</div>
@@ -952,6 +962,9 @@
     let planner = null;
     try { planner = buildWhatIf(stats, cats, raw, showWhatIf); } catch (e) { console.warn("[Marks Watcher] what-if", e); }
     const diffEl = stats.querySelector(".mw-avg .mw-n");
+    const usesPicker = cats.some((r) => r.bo);
+    const avgEl = stats.querySelector(".mw-c-avg");
+    if (usesPicker && avgEl) avgEl.title = "Calculated from the section averages using the selected assessment counts";
     let officialAvg = NaN;
     const showDiff = (avg) => {
       if (raw || !Number.isFinite(avg) || !gradedWeight) return;
@@ -991,7 +1004,7 @@
       } else {
         const wEl = stats.querySelector(".mw-c-w");
         if (wEl) wEl.textContent = fmt(weight);
-        if (!Number.isFinite(officialAvg)) stats.querySelector(".mw-c-avg").textContent = fmt(classAvg) || "–";
+        avgEl.textContent = fmt(Number.isFinite(officialAvg) ? officialAvg : classAvg) || "–";
         diffEl.className = "mw-n"; diffEl.textContent = "\u00a0";
         showDiff(Number.isFinite(officialAvg) ? officialAvg : classAvg);
       }
@@ -1016,12 +1029,14 @@
       // Before FLEX publishes the stats it can answer with all zeros: treat that as "no data".
       if (d && [d.CLASS_AVG, d.CLASS_MIN, d.CLASS_MAX].every((v) => !Number.isFinite(v) || v === 0)) d = null;
       const mm = tbody.querySelector(".mw-minmax");
-      if (!d || !(Number.isFinite(d.CLASS_MIN) || Number.isFinite(d.CLASS_MAX))) { if (mm) { mm.classList.add("mw-dim"); mm.querySelector(".mw-n").textContent = "Not published by FLEX yet"; } }
+      if (!d || !(Number.isFinite(d.CLASS_MIN) || Number.isFinite(d.CLASS_MAX))) { if (mm) { mm.classList.add("mw-dim"); mm.querySelector(".mw-n").textContent = " "; } }
       if (!d) return;
       const set = (sel, v) => { if (Number.isFinite(v)) tbody.querySelector(sel).textContent = v.toFixed(2); };
-      officialAvg = d.CLASS_AVG;
-      set(".mw-c-avg", d.CLASS_AVG);
-      showDiff(d.CLASS_AVG);
+      if (!usesPicker && Number.isFinite(d.CLASS_AVG)) {
+        officialAvg = d.CLASS_AVG;
+        set(".mw-c-avg", officialAvg);
+        showDiff(officialAvg);
+      }
       set(".mw-c-min", d.CLASS_MIN);
       set(".mw-c-max", d.CLASS_MAX);
     });
@@ -1159,7 +1174,7 @@
   }
 
   // Shared with the GPA Planner tab (content/sgpa.js), which runs right after this file.
-  const MARKS = globalThis.ffxMarks = { courses: [], GRADES, gradeFor, slide };
+  const MARKS = globalThis.ffxMarks = { courses: [], GRADES, gradeFor, slide, boCompute, boSelection };
 
   function run() {
     if (document.documentElement.dataset.mwMarks) return;
@@ -1242,8 +1257,7 @@
     }, true);
   }
 
-  // FLEX may fill in its Total rows a moment after the page loads. Reading them before that would lose a
-  // teacher's best-of, so wait (up to 1.2 s) until every Total row with marks above it has its numbers.
+  // FLEX may fill in its Total rows a moment after the page loads. Wait up to 1.2 s for the section weights.
   function whenTotalsReady(go) {
     const started = Date.now();
     const pending = () => [...document.querySelectorAll('tr[class^="totalColumn_"]')].some((foot) => {
