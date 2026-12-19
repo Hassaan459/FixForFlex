@@ -1,0 +1,129 @@
+/* FixForFlex: motion and finish, shared by every page.
+   Small and quiet on purpose: short ease-out transitions on things you touch, a one-time settle-in
+   when a page opens, softer dialogs and menus, clear keyboard focus. Nothing loops or bounces.
+   All of it switches off when the system asks for reduced motion. */
+
+html.mw-theme {
+  --ease: cubic-bezier(.2, .7, .2, 1);      /* quick start, soft landing */
+  --t-fast: 180ms;
+  --t-mid: 300ms;
+  --t-slow: 520ms;
+}
+
+/* Text: crisper rendering and accent-tinted selection */
+html.mw-theme body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+html.mw-theme ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); color: inherit; }
+
+/* ---- Page opens: content settles in once, sections one after another ---- */
+@keyframes mw-settle { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+html.mw-theme .m-content > *,
+html.mw-theme .m-subheader {
+  animation: mw-settle var(--t-slow) var(--ease) both;
+}
+html.mw-theme .m-subheader { animation-duration: 380ms; }
+html.mw-theme .m-content > :nth-child(2) { animation-delay: 40ms; }
+html.mw-theme .m-content > :nth-child(3) { animation-delay: 80ms; }
+html.mw-theme .m-content > :nth-child(4) { animation-delay: 120ms; }
+html.mw-theme .m-content > :nth-child(n+5) { animation-delay: 160ms; }
+/* Dialogs live inside the content on some pages: never animate those wrappers */
+html.mw-theme .m-content > .modal { animation: none; }
+
+/* ---- Things you touch: colour, border and shadow ease instead of snapping ---- */
+html.mw-theme a,
+html.mw-theme button,
+html.mw-theme .btn,
+html.mw-theme input[type="button"],
+html.mw-theme input[type="submit"],
+html.mw-theme .nav-link,
+html.mw-theme .m-tabs__link,
+html.mw-theme .m-menu__link,
+html.mw-theme .m-menu__link .m-menu__link-text,
+html.mw-theme .m-menu__link .mw-ico,
+html.mw-theme .dropdown-item {
+  transition: color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease),
+              border-color var(--t-fast) var(--ease), box-shadow var(--t-mid) var(--ease),
+              opacity var(--t-fast) var(--ease), filter var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+}
+html.mw-theme input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]),
+html.mw-theme select,
+html.mw-theme textarea {
+  transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-mid) var(--ease), background-color var(--t-fast) var(--ease);
+}
+
+/* Buttons press in slightly */
+html.mw-theme .btn:active:not(:disabled),
+html.mw-theme button:active:not(:disabled),
+html.mw-theme input[type="button"]:active:not(:disabled),
+html.mw-theme input[type="submit"]:active:not(:disabled) { transform: translateY(1px); }
+
+/* Sidebar: the hover tint eases in, the icon nudges toward the label */
+html.mw-theme .m-aside-menu .m-menu__nav > .m-menu__item > .m-menu__link .mw-ico { transition: color var(--t-fast) var(--ease), transform var(--t-mid) var(--ease); }
+html.mw-theme .m-aside-menu .m-menu__nav > .m-menu__item > .m-menu__link:hover .mw-ico { transform: translateX(1px); }
+html.mw-theme .m-aside-menu .m-menu__nav > .m-menu__item > .m-menu__link { transition: background-color var(--t-fast) var(--ease), box-shadow var(--t-mid) var(--ease); }
+
+/* Table rows: the hover tint fades rather than flickering as the pointer moves down a table */
+html.mw-theme table td, html.mw-theme table th { transition: background-color var(--t-fast) var(--ease); }
+
+/* Keyboard focus: one clear accent ring everywhere, only for keyboard users */
+html.mw-theme :is(a, button, .btn, input, select, textarea, [tabindex]):focus { outline: none; }
+html.mw-theme :is(a, button, .btn, input[type="button"], input[type="submit"], [tabindex]):focus-visible {
+  outline: 2px solid var(--accent) !important; outline-offset: 2px;
+}
+html.mw-theme :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus-visible {
+  outline: none !important; border-color: var(--accent) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent) !important;
+}
+
+/* ---- Dialogs: rise and scale in softly over a fading backdrop ---- */
+html.mw-theme .modal.fade .modal-dialog {
+  transform: translateY(10px) scale(.98); opacity: 0;
+  transition: transform var(--t-mid) var(--ease), opacity var(--t-mid) var(--ease) !important;
+}
+html.mw-theme .modal.fade.show .modal-dialog { transform: none; opacity: 1; }
+html.mw-theme .modal-backdrop.fade { transition: opacity var(--t-mid) var(--ease) !important; }
+
+/* Menus and dropdowns: fade down from their trigger */
+@keyframes mw-drop { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+html.mw-theme .dropdown-menu.show,
+html.mw-theme .m-dropdown.m-dropdown--open .m-dropdown__wrapper { animation: mw-drop 240ms var(--ease) both; }
+
+/* Tabs: the newly shown pane fades in */
+@keyframes mw-fade { from { opacity: 0; } to { opacity: 1; } }
+/* Switching course or tab: a longer, evenly paced fade and rise so the change is noticeable */
+@keyframes mw-switch { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+html.mw-theme .tab-pane.active { animation: mw-switch 900ms cubic-bezier(.4, 0, .2, 1) both; }
+
+/* Alerts and toast notices slide in */
+html.mw-theme .m-content .alert, html.mw-theme .m-content .m-alert { animation: mw-settle var(--t-slow) var(--ease) both; }
+html.mw-theme [data-notify="container"] { animation: mw-drop var(--t-mid) var(--ease) both; }
+
+/* Smooth scrolling for in-page jumps, and a quiet scrollbar */
+html.mw-theme { scroll-behavior: smooth; scrollbar-color: var(--rule-2) transparent; }
+
+/* Light/dark switch: a short cross-fade (theme.js uses the View Transitions API when available) */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 380ms; animation-timing-function: var(--ease, ease); }
+
+/* ---- Respect reduced motion: keep colour changes instant, drop all movement ---- */
+@media (prefers-reduced-motion: reduce) {
+  html.mw-theme *, html.mw-theme *::before, html.mw-theme *::after {
+    animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important; scroll-behavior: auto !important;
+  }
+  html.mw-theme { scroll-behavior: auto; }
+}
+
+/* ---- Section headers (Marks, GPA planner, any card toggle): the + turns into a – ----
+   Drawn with two bars instead of swapping characters, so the vertical bar rotates and folds away. */
+html.mw-theme .card-header .btn-link::after,
+html.mw-theme .card-header .btn-link:not(.collapsed)::after {
+  content: "" !important; flex: 0 0 12px; width: 12px; height: 12px; align-self: center; margin-left: 4px;
+  color: var(--ink-3);
+  background:
+    linear-gradient(currentColor, currentColor) center / 12px 1.5px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 1.5px 12px no-repeat;
+  transition: background-size var(--t-mid) var(--ease), transform var(--t-mid) var(--ease), color var(--t-fast) var(--ease);
+}
+html.mw-theme .card-header .btn-link:not(.collapsed)::after {
+  background-size: 12px 1.5px, 1.5px 0; transform: rotate(90deg); color: var(--ink-2);
+}
+html.mw-theme .card-header .btn-link:hover::after { color: var(--ink); }

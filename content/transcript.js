@@ -86,6 +86,8 @@
       };
     });
     chrome.storage.local.set({ ffxTranscript: { v: 1, at: Date.now(), sems: saved } });
+    // Opened in a background tab for the GPA Planner: that tab can close now.
+    try { chrome.runtime.sendMessage({ type: "ffx-transcript-saved" }).catch(() => {}); } catch (_) {}
   } catch (e) { console.warn("[FixForFlex] saving transcript", e); }
 
   // Retake what-ifs only for courses whose latest attempt is graded (the ones with a picker). A pick saved

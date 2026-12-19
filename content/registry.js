@@ -11,7 +11,8 @@ const FFX_CONTENT_SCRIPTS = [
       "content/theme.js"
     ],
     "css": [
-      "content/theme.css"
+      "content/theme.css",
+      "content/motion.css"
     ],
     "runAt": "document_start"
   },
@@ -281,12 +282,15 @@ const FFX_CONTENT_SCRIPTS = [
     "allFrames": true
   },
   {
-    "id": "ffx-24",
+    "id": "ffx-25",
     "matches": [
-      "https://flexstudent.nu.edu.pk/Student/StudentMarks*"
+      "https://flexstudent.nu.edu.pk/Student/StudentPloRpt*"
     ],
     "js": [
-      "content/semesters.js"
+      "content/plo.js"
+    ],
+    "css": [
+      "content/plo.css"
     ],
     "runAt": "document_end"
   }

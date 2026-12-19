@@ -46,16 +46,29 @@
   };
   let transcript = null; // null: not read yet; false: couldn't read it; else { past: [...], now, all }
   let transcriptAsked = false;
-  // The Transcript comes from transcript-data.js (globalThis.ffxTranscript): read with long waits and retries, and
-  // saved in the browser, so a slow FLEX only delays the first read.
+  // The Transcript comes from transcript-data.js (globalThis.ffxTranscript): a saved copy, read again in the
+  // background now and then with a single gentle request.
   function useTranscript(t) {
     const sems = t.sems;
-    // This semester: the one with the Marks page's term. If the Transcript doesn't have it yet, every
-    // semester on it is a past one.
-    const want = semName();
-    let at = /^\d{5}$/.test(semId) ? sems.findIndex((s) => s.id === semId) : -1;
-    if (at < 0 && want) at = sems.findIndex((s) => s.name.replace(/\s+/g, " ").includes(want));
-    transcript = { past: at < 0 ? sems : sems.slice(0, at), now: at < 0 ? null : sems[at], all: sems };
+    // This semester is picked by the courses themselves: the latest semester holding most of this page's
+    // course codes (more than half). A term name or id alone once matched the wrong semester, so it is only
+    // a tie-break. No such semester (e.g. a copy saved before you registered): unknown, shown as "–".
+    const want = semName(), wantId = /^\d{5}$/.test(semId) ? semId : "";
+    const termOk = (x) => (wantId && x.id === wantId) || (want && x.name.replace(/\s+/g, " ").includes(want));
+    let at = -1, best = 0;
+    sems.forEach((x, i) => {
+      const n = courses.filter((c) => x.rows.some((r) => r.code === c.key || sameName(c.name, r.name))).length;
+      if (n > best || (n === best && n > 0 && (termOk(x) || !termOk(sems[at])))) { best = n; at = i; }
+    });
+    if (!courses.length || best * 2 <= courses.length) at = -1;
+    console.info(`[FixForFlex] GPA Planner: this semester is "${at < 0 ? "unknown" : sems[at].name}" (${best} of ${courses.length} courses)`);
+    // Not on the saved copy (e.g. saved before you registered): read the Transcript again, gently.
+    if (at < 0 && globalThis.ffxTranscript && globalThis.ffxTranscript.refresh) globalThis.ffxTranscript.refresh();
+    const graded = (x) => x.rows.some((r) => r.grade in POINTS);
+    // Past semesters: the ones before this one by term (any page order), or by position when terms can't be read.
+    const byTerm = at >= 0 && sems.every((x) => /^\d{5}$/.test(x.id));
+    const past = at < 0 ? sems.filter(graded) : byTerm ? sems.filter((x) => x.id < sems[at].id).sort((p, q) => (p.id < q.id ? -1 : 1)) : sems.slice(0, at);
+    transcript = { past, now: at < 0 ? null : sems[at], all: byTerm ? [...sems].sort((p, q) => (p.id < q.id ? -1 : 1)) : sems, sure: at >= 0 };
   }
   async function readTranscript() {
     try {
@@ -88,26 +101,20 @@
   // Same name, or one is the start of the other at a word break ("Holy Quran I" / "Holy Quran I/Intro..."
   // but never "Holy Quran I" / "Holy Quran II").
   const nameKey = (s) => String(s || "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
+  const sameName = (x, y) => {
+    const p = nameKey(x), k = nameKey(y);
+    if (p.length < 6 || k.length < 6) return false;
+    const [a, b] = k.length <= p.length ? [k, p] : [p, k];
+    return a === b || b.startsWith(a + " ");
+  };
   const transcriptRow = (code, name) => {
     if (!transcript) return null;
-    const nk = nameKey(name);
-    const byName = (r) => {
-      const k = nameKey(r.name);
-      if (nk.length < 6 || k.length < 6) return false;
-      const [a, b] = k.length <= nk.length ? [k, nk] : [nk, k];
-      return a === b || b.startsWith(a + " ");
-    };
+    const byName = (r) => sameName(name, r.name);
     const look = (s) => s && (s.rows.find((r) => r.code === code) || s.rows.find(byName));
-    const r = look(transcript.now || openSem());
+    const r = look(transcript.now);
     if (r || transcript.now) return r || null;
     for (let i = transcript.all.length - 1; i >= 0; i--) { const r = look(transcript.all[i]); if (r) return r; }
     return null;
-  };
-
-  // The Transcript's semester with no grades out yet, when the Marks page's term couldn't be matched to one.
-  const openSem = () => {
-    const last = transcript && transcript.all[transcript.all.length - 1];
-    return last && last.rows.length && !last.rows.some((r) => r.grade in POINTS) ? last : null;
   };
 
   // ---- Courses ----
@@ -168,30 +175,23 @@
     if (fin(c.state.cr)) return { cr: c.state.cr, from: "you" };
     const t = transcriptRow(c.key, c.name);
     if (t) return { cr: t.counts ? t.credits : 0, from: t.counts ? "transcript" : "noncredit" };
-    return { cr: c.guessCr, from: "guess" };
+    return { cr: NaN, from: "unknown" }; // never guessed: shown as "–" until the Transcript is read or you type it
   };
 
-  // Quiz: best-of and the marks you typed for each quiz. Same rules as the Marks page's best-of:
-  // each counted quiz is worth the section's weightage / N, and the lowest drop out.
-  const quizState = (c, x) => (c.state.quiz[x.key] = c.state.quiz[x.key] || { n: x.quiz.n || 0, edits: {} });
+  // Use the Marks page's assessment rules with the GPA Planner's own edits.
+  function quizState(c, x) {
+    const state = c.state.quiz[x.key] ||= { n: x.quiz.n, edits: {} };
+    state.n = M.boSelection(state.n, x.quiz.rows.length);
+    return state;
+  }
   function quizCalc(c, x) {
-    const q = quizState(c, x), b = x.quiz, W = b.sectionW;
+    const q = quizState(c, x), b = x.quiz;
     const rows = b.rows.map((r, i) => {
       const e = q.edits[i];
-      return fin(e) ? { ...r, i, o: e, graded: true } : { ...r, i };
+      return fin(e) ? { ...r, o: e } : r;
     });
-    const best = (n) => {
-      const ranked = rows.filter((r) => r.graded).sort((p, s) => s.o / s.t - p.o / p.t || p.i - s.i);
-      const k = Math.min(n, ranked.length), per = W / n;
-      const counted = ranked.slice(0, k);
-      return { real: counted.reduce((a, r) => a + (r.o / r.t) * per, 0), filled: per * k, dropped: new Set(ranked.slice(k).map((r) => r.i)) };
-    };
-    if (q.n) return best(q.n);
-    if (b.flexN) return best(b.flexN);
-    // Every quiz at its own weightage.
-    let real = 0, filled = 0;
-    rows.forEach((r) => { if (r.graded) { real += (r.o / r.t) * r.w; filled += r.w; } });
-    return { real, filled: Math.min(filled, W), dropped: new Set() };
+    const { earned, gradedWeight, dropped } = M.boCompute(rows, q.n, b.sectionW);
+    return { real: earned, filled: gradedWeight, dropped: new Set(dropped.map((r) => r.i)) };
   }
   // A section as it stands: what's counted so far (real) out of how much of its weightage is graded (filled).
   const current = (c, x) => (x.quiz ? quizCalc(c, x) : { real: x.real, filled: x.filled, dropped: new Set() });
@@ -305,12 +305,13 @@
     cards.forEach((card) => list.appendChild(card.root));
 
     function refresh() {
-      let cr = 0, qp = 0, planned = 0, predicted = false, allCr = 0;
+      let cr = 0, qp = 0, planned = 0, predicted = false, allCr = 0, unknown = false, missing = false;
       const now = [];
       courses.forEach((c, i) => {
         const r = cards[i].update();
         const k = credits(c);
-        allCr += k.cr;
+        if (fin(k.cr)) allCr += k.cr; else unknown = true;
+        if (!fin(k.cr) && r.grade && (r.typed || hasMarks(c))) missing = true;
         if (!r.grade || !(k.cr > 0) || !r.typed && !hasMarks(c)) return;
         planned++;
         if (r.predicted) predicted = true;
@@ -318,17 +319,17 @@
         now.push({ key: c.key, credits: k.cr, qp: POINTS[r.grade] * k.cr });
       });
       const counted = courses.filter((c) => credits(c).cr > 0).length;
-      const sgpa = cr ? qp / cr : NaN;
+      const sgpa = cr && !missing ? qp / cr : NaN;
       q(".mw-gp-sgpa").textContent = f2(sgpa);
       q(".mw-gp-sgpa-n").textContent = "\u00a0";
       q(".mw-gp-sgpa").title = predicted ? "Some courses aren't fully planned, so they're predicted at the same percentage on what's left" : "";
       // Credits: the Transcript's own figure for this semester (non-credit courses left out), when it has it.
-      const tSem = transcript && (transcript.now || openSem());
+      const tSem = transcript && transcript.now;
       const tNow = tSem ? tSem.rows.reduce((a, x) => a + (x.counts && x.grade !== "W" ? x.credits : 0), 0) : NaN;
       // Credits you typed yourself win over the Transcript's figure.
       const typedCr = courses.some((c) => fin(c.state.cr));
-      q(".mw-gp-cr").textContent = n2(fin(tNow) && tNow > 0 && !typedCr ? tNow : allCr);
-      if (!refresh.logged && transcript) {
+      q(".mw-gp-cr").textContent = fin(tNow) && tNow > 0 && !typedCr ? n2(tNow) : unknown ? "–" : n2(allCr);
+      if (!refresh.logged && transcript !== null) {
         refresh.logged = true;
         console.info("[FixForFlex] GPA Planner credits:", courses.map((c) => { const k = credits(c); return `${c.key} ${k.cr} (${k.from})`; }).join(", "), "| Transcript this semester:", tNow);
       }
@@ -349,7 +350,8 @@
       const cur = fin(toNum(my.cgpa)) ? +my.cgpa : tCg;
       const pastCr = fin(toNum(my.cr)) ? +my.cr : tCr;
       let cg = NaN;
-      if (cr && !typedNow && transcript && transcript.past.length) {
+      if (missing) cg = NaN;
+      else if (cr && !typedNow && transcript && transcript.past.length) {
         // Course by course, so a retake replaces its old grade.
         const all = pastCourses();
         now.forEach((x) => all.set(x.key, { credits: x.credits, qp: x.qp }));
@@ -467,8 +469,7 @@
       sel.setAttribute("aria-label", "How many quizzes count");
       const opt = (val1, t) => { const o = el("option", "", t); o.value = String(val1); sel.appendChild(o); };
       opt(0, "No Best Of");
-      if (x.quiz.flexN) sel.title = `With No Best Of, FLEX's own count (best ${x.quiz.flexN}) is used`;
-      for (let k = 1; k <= x.quiz.rows.length; k++) opt(k, `Best ${k} of ${x.quiz.rows.length}`);
+      for (let k = 1; k < x.quiz.rows.length; k++) opt(k, `Best ${k} of ${x.quiz.rows.length}`);
       sel.value = String(q.n || 0);
       nameBox.append(arrow, el("span", "", x.name));
       v.prepend(sel);
@@ -613,7 +614,7 @@
         sumEl.append(el("span", "mw-gp-pct", `${r.pct.toFixed(1)}%`), g);
       }
       if (crIn) {
-        crIn.placeholder = k.from === "you" ? "" : n2(k.cr);
+        crIn.placeholder = k.from === "you" || !fin(k.cr) ? "–" : n2(k.cr);
         crNote.textContent = "";
       }
       if (totalEl) {

@@ -24,20 +24,21 @@ Unofficial FAST FLEX portal enhancer: a cleaner look, correct course totals, att
 FixForFlex makes the FAST-NUCES FLEX student portal (flexstudent.nu.edu.pk) easier to read and use. It is an unofficial tool made by a student. It is not affiliated with or endorsed by FAST-NUCES.
 
 What it adds:
-• A clean, readable theme for every FLEX page, in light and dark mode
+• A clean, readable theme for every FLEX page, in light and dark mode, including Grade Report, PLO Report, fees and requests
 • Correct course totals and grand totals on the Marks page, with class average, min and max
 • An estimated grade and a what-if planner: type marks for upcoming exams and see your total change
-• Older semesters in the Marks page's semester list, and an All semesters view from the toolbar
+• An All semesters view from the toolbar
 • Absences left per course on the Attendance page
 • What-if SGPA/CGPA, target CGPA and retakes on the Transcript page
 • Credit hours and a fee estimate per semester on the Study Plan page
 • One-click answers on course feedback forms (you still review and submit)
-• Stay signed in: FLEX stops logging you out while the browser is open
+• Remember me: stay signed in, and get signed back in when FLEX ends your session
 • Optional notifications when your marks change, even while FLEX is closed
+• One-question Android app survey in the toolbar popup
 
-Privacy: FixForFlex has no server. It only works on flexstudent.nu.edu.pk and only talks to FLEX itself. If you choose Remember me or turn on notifications, your roll number and password are kept in your browser's extension storage on your device and are only ever typed into FLEX's own sign-in page. No analytics, no ads, no tracking.
+Privacy: Your FLEX roll number and password stay in your browser and are only filled into FLEX's own sign-in page. If you vote in the Android app survey, FixForFlex sends your answer and a random vote ID to its survey service on Cloudflare. No analytics, ads or tracking.
 
-Everything can be switched off from the toolbar popup, which leaves FLEX exactly as it was.
+You can switch the FLEX enhancements off from the toolbar popup.
 
 ## Chrome Web Store: Privacy practices tab
 
@@ -66,7 +67,9 @@ Tick:
 - **Authentication information** (FLEX password, only if the user chooses Remember me or Notifications)
 - **Website content** (marks and attendance read from FLEX pages)
 
-All of it stays on the user's device and is only sent to FLEX itself.
+- **User activity** (the Android app survey choice, only when submitted by the user)
+
+FLEX data stays on the user's device or is sent to FLEX itself. The optional survey sends only the selected answer and a random vote ID to the survey service.
 
 Then tick all three certifications:
 - I do not sell or transfer user data to third parties, outside of the approved use cases
@@ -80,10 +83,10 @@ FixForFlex only does something on flexstudent.nu.edu.pk, which needs a FAST-NUCE
 ## Firefox Add-ons (AMO)
 
 - Upload `FixForFlex-firefox-<version>.zip`. When asked "Do you need to submit source code?", answer **No**: nothing is minified, transpiled or bundled. The Firefox zip is the same source as the repository, made by `scripts/build-store.sh` (manifest changes and chrome-extension:// to moz-extension:// in content/theme.css).
-- Data collection: the manifest declares `data_collection_permissions: { required: ["none"] }`. Nothing is sent to the developer or third parties; the only network traffic is to FLEX, the site the extension is for.
+- Data collection: the manifest declares no required collection and optional `technicalAndInteraction` data. Firefox permission is requested when the user chooses a survey answer. Denying permission leaves the FLEX tools available.
 - Compatible with Firefox 140 and newer, desktop only.
 - Summary and description: same as above.
 - Privacy policy: paste the text of PRIVACY.md (AMO wants the text itself, not a link).
 - Notes to reviewer:
 
-  FixForFlex only runs on flexstudent.nu.edu.pk, the FAST-NUCES student portal, which needs a student account. No code is minified. The extension has no server and sends no data anywhere except to flexstudent.nu.edu.pk. Users can opt in (Remember me on the FLEX sign-in page, or Notifications in the popup) to keep their FLEX roll number and password in storage.local so the extension can sign them back in when FLEX ends the session; they are only filled into FLEX's own sign-in page. The declarativeNetRequest redirect sends only the bare FLEX address and FLEX's /Login to the extension's own ui/go.html, which forwards back to FLEX.
+  FixForFlex only runs on flexstudent.nu.edu.pk, the FAST-NUCES student portal, which needs a student account. No code is minified. The toolbar survey sends the user's selected answer and a random vote ID to the survey service only after the user votes and grants Firefox permission. Users can opt in (Remember me on the FLEX sign-in page, or Notifications in the popup) to keep their FLEX roll number and password in storage.local so the extension can sign them back in when FLEX ends the session; they are only filled into FLEX's own sign-in page. The declarativeNetRequest redirect sends only the bare FLEX address and FLEX's /Login to the extension's own ui/go.html, which forwards back to FLEX. The "contextualIdentities" and "cookies" permissions are used only when the user saves a roll number and password in the popup: the extension checks them by signing in once on FLEX's sign-in page inside a temporary container (its own cookie jar, so the user's real FLEX session isn't touched), in a minimized window, and then deletes that container and its cookies. No other container or cookie is read or changed.

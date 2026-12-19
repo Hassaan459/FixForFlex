@@ -13,9 +13,27 @@
     <span class="quiet" id="version"></span>
     <label class="switch"><input type="checkbox" id="enabled" checked><span></span></label>
   </header>
+  <section class="android-survey" id="androidSurvey" data-endpoint="https://fixforflex-survey.fixforflex-hassaan.workers.dev" hidden aria-labelledby="androidSurveyQuestion">
+    <div class="bold" id="androidSurveyQuestion">Would you use a FixForFlex Android app?</div>
+    <div class="android-survey-options" role="group" aria-labelledby="androidSurveyQuestion">
+      <button type="button" class="btn" data-vote="yes">Yes</button>
+      <button type="button" class="btn" data-vote="no">No</button>
+      <button type="button" class="btn" data-vote="prefer-not-to-say">Prefer not to say</button>
+    </div>
+    <p class="quiet small android-survey-info">Your answer and a random vote ID are sent to FixForFlex.</p>
+    <div class="quiet small" id="androidSurveyStatus" role="status"></div>
+  </section>
   <div id="main">
 
   <a class="update" id="update" hidden target="_blank" rel="noopener"></a>
+
+  <section class="whatsnew" id="whatsNew" hidden aria-labelledby="whatsNewTitle">
+    <div class="line">
+      <span class="bold" id="whatsNewTitle"></span>
+      <button type="button" class="close" id="whatsNewClose" aria-label="Dismiss what's new" title="Dismiss">&#x2715;</button>
+    </div>
+    <ul id="whatsNewList"></ul>
+  </section>
 
   <section>
     <div class="line">
@@ -35,6 +53,7 @@
         </div>
         <div class="line saverow">
           <span class="quiet small" id="saved" aria-live="polite"></span>
+          <button type="button" class="btn" id="saveAnyway" hidden>Save without checking</button>
           <button type="button" class="btn" id="saveLogin">Save</button>
         </div>
       </div>

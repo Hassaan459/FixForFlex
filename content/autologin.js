@@ -3,15 +3,61 @@
 // frame, or its fallback window), it fills in the roll number and password, waits for the
 // Cloudflare check and clicks Sign In. Otherwise, on a normal tab, it does the same with the
 // sign-in kept by Remember me, if there is one.
+// It also does the popup's Save check (background.js validateSignIn), in a cookie-less frame
+// inside an extension page: there it reports whether FLEX took the roll number and password.
 (() => {
-  if (!document.getElementById("frmlogin")) return;
+  // Inside one of FixForFlex's own hidden pages (Chrome only says so through ancestorOrigins).
+  const inOurFrame = !!(location.ancestorOrigins && [...location.ancestorOrigins].some((o) => o.startsWith("chrome-extension://")));
+  // Or the check's own tab (Firefox runs the check in a throwaway container tab, where there's no
+  // extension frame around it): marked for this tab once background.js hands it the check's sign-in.
+  let inCheckTab = false;
+  try { inCheckTab = sessionStorage.getItem("ffxCheck") === "1"; } catch (_) {}
+  if (!document.getElementById("frmlogin")) {
+    // Not the sign-in page: in the check frame, that means Sign In went somewhere. Say where.
+    if (inOurFrame || inCheckTab) {
+      const cloudflare = /just a moment|attention required/i.test(document.title) || !!document.querySelector("#challenge-form, #challenge-running, #cf-wrapper");
+      const signedIn = !!document.querySelector('a[href*="/Login/logout" i], a[href*="dump="]');
+      try { chrome.runtime.sendMessage({ type: "autologin-landed", state: cloudflare ? "cloudflare" : signedIn ? "signed-in" : "other" }); } catch (_) {}
+    }
+    return;
+  }
   try {
     chrome.runtime.sendMessage({ type: "autologin-ready" }, async (creds) => {
-      if (chrome.runtime.lastError || !creds || !creds.roll) return rememberMe();
+      if (chrome.runtime.lastError || !creds) return rememberMe();
+      if (creds.checkDone) return reportRejected(); // the check's sign-in page came back
+      if (!creds.roll) return rememberMe();
+      if (creds.check) { try { sessionStorage.setItem("ffxCheck", "1"); } catch (_) {} }
       const result = await fillAndSubmit(creds.roll, creds.pass);
       try { chrome.runtime.sendMessage({ type: "autologin-result", result }); } catch (_) {}
     });
   } catch (_) {}
+
+  // FLEX sent the sign-in page back after Sign In: pass on what it says (waiting a moment for
+  // a message shown by its scripts), and whether that was about the Cloudflare check.
+  // Visible error text on the page (hidden validation spans don't count).
+  const shown = () => [...document.querySelectorAll(".alert, .m-alert, .toast-message, .toast, .text-danger, .field-validation-error, .validation-summary-errors, [role=alert], .swal2-content, .swal2-html-container, .swal2-title")]
+    .filter((el) => el.getClientRects().length > 0)
+    .map((el) => (el.textContent || "").replace(/\s+/g, " ").trim()).filter(Boolean).join(" ");
+  const classify = (text) => (/captcha|robot|cloudflare|turnstile|human verification/i.test(text) ? "check-not-passed" : "rejected");
+
+  async function reportRejected() {
+    let text = shown();
+    for (let i = 0; i < 20 && !text; i++) { await new Promise((r) => setTimeout(r, 100)); text = shown(); }
+    try { chrome.runtime.sendMessage({ type: "autologin-result", result: classify(text), message: text.slice(0, 200) }); } catch (_) {}
+  }
+
+  // FLEX may answer a wrong password without reloading the page (an in-page message), in which
+  // case the sign-in page never comes back and nothing else would report it. Watch for new error text.
+  async function watchForRejection(before) {
+    for (let i = 0; i < 150 && document.getElementById("frmlogin"); i++) { // ~30 s
+      await new Promise((r) => setTimeout(r, 200));
+      const text = shown();
+      if (text && text !== before) {
+        try { chrome.runtime.sendMessage({ type: "autologin-result", result: classify(text), message: text.slice(0, 200) }); } catch (_) {}
+        return;
+      }
+    }
+  }
 
   // Not a background sign-in: if you signed in last time with Remember me ticked (and haven't
   // pressed Logout since), sign in with that here, so FLEX's sign-in page just goes past.
@@ -63,7 +109,9 @@
     // Signing in for Remember me: keep the box ticked, or login.js would take it as "forget me".
     const remember = document.getElementById("remember");
     if (keepRemember && remember && !remember.checked) remember.checked = true;
+    const before = shown();
     btn.click();
+    if (!keepRemember) watchForRejection(before);
     return "submitted";
   }
 })();

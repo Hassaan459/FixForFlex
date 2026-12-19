@@ -1,19 +1,25 @@
-// FixForFlex: the Transcript, read once and saved (used by the GPA Planner in sgpa.js).
-// FLEX can be very slow, so: a long wait, two retries, and the last good copy saved in the browser.
-// A saved copy is used straight away and refreshed in the background when it's older than 12 hours;
-// the page gets an "ffx-transcript" event when a fresh copy arrives.
+// FixForFlex: the Transcript for the GPA Planner (sgpa.js), saved in the browser.
+// FLEX answers background requests for the Transcript with a redirect to its sign-in page (following it ends
+// your session), so this never requests it. A copy is saved whenever the Transcript page is open
+// (transcript.js); when there's none, it's a day old, or it lacks this semester, background.js opens the
+// Transcript in a background tab for a few seconds (at most once every 30 minutes) and closes it again.
+// The page gets an "ffx-transcript" event whenever a newer copy is saved.
 (() => {
   "use strict";
   if (globalThis.ffxTranscript) return;
-  const KEY = "ffxTranscript", VERSION = 1, STALE_MS = 12 * 3600 * 1000, WAIT_MS = 60000;
+  const KEY = "ffxTranscript", VERSION = 1, DAY_MS = 24 * 3600 * 1000;
   const TERM_NO = { spring: 1, summer: 2, fall: 3 };
   const CODE_RE = /\b([A-Z]{2,4})\s*-?\s*(\d{3,4})\b/;
   const txt = (el) => (el ? el.textContent.replace(/\s+/g, " ").trim() : "");
   const num = (s) => { const m = String(s == null ? "" : s).replace(/,/g, "").match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : NaN; };
   const termId = (name) => { const m = String(name).toLowerCase().match(/(spring|summer|fall)\D{0,12}(\d{4})/); return m ? `${m[2]}${TERM_NO[m[1]]}` : ""; };
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const get = () => new Promise((r) => { try { chrome.storage.local.get(KEY, (o) => r(o && o[KEY])); } catch (_) { r(null); } });
-  const put = (v) => { try { chrome.storage.local.set({ [KEY]: v }); } catch (_) {} };
+  const load = (k) => new Promise((r) => { try { chrome.storage.local.get(k, (o) => r(o && o[k])); } catch (_) { r(null); } });
+  const put = (o) => { try { chrome.storage.local.set(o); } catch (_) {} };
+  try {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === "local" && changes[KEY] && changes[KEY].newValue) document.dispatchEvent(new CustomEvent("ffx-transcript"));
+    });
+  } catch (_) {}
 
   function parse(doc) {
     let boxes = [...doc.querySelectorAll(".m-section__content > .row > .col-md-6")].filter((b) => b.querySelector("table"));
@@ -46,54 +52,28 @@
     return sems;
   }
 
-  async function fetchOnce() {
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), WAIT_MS);
-    try {
-      const res = await fetch("/Student/Transcript", { credentials: "include", signal: ctl.signal });
-      if (!res.ok) throw new Error("FLEX answered HTTP " + res.status);
-      if (/\/login/i.test(res.url)) throw new Error("FLEX sent the sign-in page (signed out?)");
-      const sems = parse(new DOMParser().parseFromString(await res.text(), "text/html"));
-      if (!sems.length) throw new Error("no semesters found on the Transcript page (layout changed?)");
-      return sems;
-    } catch (e) {
-      throw e && e.name === "AbortError" ? new Error(`FLEX took more than ${WAIT_MS / 1000}s to send the Transcript`) : e;
-    } finally { clearTimeout(timer); }
-  }
-  let running = null;
+  // Ask background.js to open the Transcript in a background tab (it decides if it's too soon).
   function refresh() {
-    if (running) return running;
-    running = (async () => {
-      let last;
-      for (let i = 0; i < 3; i++) {
-        try {
-          const sems = await fetchOnce();
-          const v = { v: VERSION, at: Date.now(), sems };
-          put(v);
-          console.info(`[FixForFlex] Transcript read: ${sems.length} semesters (${sems.map((x) => x.name || "?").join(", ")})`);
-          document.dispatchEvent(new CustomEvent("ffx-transcript"));
-          return v;
-        } catch (e) {
-          last = e;
-          console.warn(`[FixForFlex] Transcript: try ${i + 1} of 3 failed: ${e && e.message ? e.message : e}`);
-          if (/sign-in page|layout/.test(String(e && e.message))) break; // waiting won't help
-          if (i < 2) await sleep(4000 * (i + 1));
-        }
-      }
-      throw last;
-    })().finally(() => { running = null; });
-    return running;
+    try {
+      chrome.runtime.sendMessage({ type: "ffx-open-transcript" }, (r) => {
+        void chrome.runtime.lastError;
+        console.info(`[FixForFlex] Transcript: ${r && r.ok ? "opening it in a background tab to read it" : "not opened now" + (r && r.why ? ` (${r.why})` : "")}`);
+      });
+    } catch (_) {}
+    return Promise.resolve(null);
   }
   globalThis.ffxTranscript = {
-    // The saved copy if there is one (refreshed in the background when old), else a fresh read.
+    // The saved copy straight away (refreshed in the background when a day old), else one fresh read.
     async get() {
-      const saved = await get();
+      const saved = await load(KEY);
       if (saved && saved.v === VERSION && saved.sems && saved.sems.length) {
-        if (Date.now() - saved.at > STALE_MS) refresh().catch(() => {});
+        if (Date.now() - saved.at > DAY_MS) refresh();
         return saved;
       }
-      return refresh();
+      refresh();
+      throw new Error("no saved Transcript yet (reading it in a background tab)");
     },
+    // The saved copy doesn't have this semester: read it again (background.js allows once every 30 minutes).
     refresh, _parse: parse,
   };
 })();

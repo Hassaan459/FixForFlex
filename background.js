@@ -182,11 +182,14 @@ async function fetchRows(forceSem = false) {
   const semId = await currentSemId(forceSem);
   const url = semId ? `${MARKS_PAGE}?semid=${semId}` : MARKS_PAGE;
   const res = await fetch(url, { credentials: "include", cache: "no-store" });
-  const html = await res.text();
+  // Redirected to the sign-in page = really signed out. A 5xx / Cloudflare / odd page is the
+  // server's problem and must not be taken as "signed out" (that triggered pointless sign-ins).
+  const signedOut = /\/login/i.test(res.url);
+  const html = signedOut ? "" : await res.text();
   const rows = extractRows(html);
   // A brand-new semester can have no marks yet, so the SemId dropdown also counts as "page read fine".
-  const ok = res.ok && !/login/i.test(res.url) && (rows.length > 0 || /id="SemId"/i.test(html));
-  return { ok, rows, semId: semId || findSemId(html) };
+  const ok = res.ok && !signedOut && (rows.length > 0 || /id="SemId"/i.test(html));
+  return { ok, signedOut, status: res.status, rows, semId: semId || findSemId(html) };
 }
 
 const ROWS_V = 2; // format of the saved rows (2: own marks only)
@@ -228,13 +231,14 @@ let pending = null; // { kind: "offscreen" | "tab", tabId, ready, roll, pass, re
 
 // Starts listening for the sign-in page before it is opened, so its first message isn't missed.
 // For a window, the tab id is filled in once the window exists (see setTab).
-function expectSignIn(kind, roll, pass) {
+function expectSignIn(kind, roll, pass, inTab = kind === "tab") {
   let setTab;
-  const ready = kind === "tab" ? new Promise((r) => { setTab = r; }) : Promise.resolve();
+  const ready = inTab ? new Promise((r) => { setTab = r; }) : Promise.resolve();
   let resolve;
   const reported = new Promise((r) => { resolve = r; });
   pending = { kind, tabId: null, ready, roll, pass, resolve };
   const p = pending;
+  reported.p = p; // p.latest always holds the newest report (a rejection can follow "submitted")
   return { reported, setTab: (id) => { p.tabId = id; setTab(id); } };
 }
 
@@ -268,9 +272,9 @@ async function signedInRecently(ms = 8000) {
 async function runSignIn(reported, seconds, waitForUser = false) {
   const deadline = Date.now() + seconds * 1000;
   let result = null;
-  reported.then((r) => { result = r; });
   while (Date.now() < deadline) {
     await sleep(waitForUser ? 4000 : 2000);
+    result = reported.p.latest || null;
     if (result && result !== "submitted" && !waitForUser) return result;
     if ((result === "submitted" || waitForUser) && (await signedIn())) return "ok";
     await chrome.storage.local.get("lastCheck"); // keeps the service worker awake meanwhile
@@ -348,8 +352,10 @@ async function signInWindow(roll, pass, minimized) {
 
 // Returns "ok", or why it failed ("check-not-passed" means the Cloudflare check, not the password).
 async function autoLogin(roll, pass, manual) {
+  // A popup Save check (validateSignIn) is using the offscreen document: let it finish first.
+  for (let i = 0; i < 60 && pending && pending.kind === "validate"; i++) await sleep(1000);
   let r = await signInOffscreen(roll, pass);
-  if (r === "ok") return r;
+  if (r === "ok" || r === "rejected") return r; // never resubmit a password FLEX already refused
   const r2 = await signInWindow(roll, pass, true);
   if (r2 === "ok") return r2;
   if (r2 !== "error") r = r2;
@@ -362,14 +368,164 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   const p = pending;
   if (senderOrigin(sender) !== "https://flexstudent.nu.edu.pk") return;
   p.ready.then(() => {
-    const ours = p === pending && (p.kind === "offscreen"
+    const ours = p === pending && (p.tabId === null
       ? !sender.tab // only the offscreen frame has no tab
       : sender.tab && sender.tab.id === p.tabId && sender.frameId === 0);
     if (!ours) return reply(null);
-    if (msg.type === "autologin-ready") reply({ roll: p.roll, pass: p.pass });
-    else { p.resolve(msg.result); reply(null); }
+    if (p.kind === "validate") return validateMessage(p, msg, reply);
+    if (msg.type === "autologin-ready") {
+      // Second time the sign-in page shows up = FLEX sent us back after Sign In. Don't submit again
+      // (a wrong password would be retried on every reload); let the page report why.
+      if (p.served) return reply({ checkDone: true });
+      p.served = true;
+      reply({ roll: p.roll, pass: p.pass });
+    } else { p.latest = msg.result; p.resolve(msg.result); reply(null); }
   });
   return true; // replies after the window's tab id is known
+});
+
+// ---- Checking a sign-in before the popup saves it ----
+// The popup's Save signs in once with the typed roll number and password, but never in your own
+// FLEX session: offscreen/check.html opens FLEX's sign-in page in a credentialless frame, which
+// starts with no cookies and keeps its own until it is closed. So whatever happens there (a wrong
+// password, someone else's account, FLEX ending the session when its sign-in page loads) stays in
+// that frame, and the session in your tabs is never sent or replaced.
+// Firefox has neither offscreen documents nor credentialless frames, so there the sign-in page is
+// opened in a throwaway container instead: a separate cookie jar, just as isolated. It is shown in a
+// minimized window (as Firefox's background sign-in already is), and the container and its cookies
+// are deleted afterwards. Needs the "contextualIdentities" and "cookies" permissions (Firefox build only).
+// Results: "ok" (saved), "rejected" (FLEX said no), "check-not-passed" (Cloudflare), "timeout",
+// "unsupported" (this browser can't isolate the check, so nothing was tried), "busy", "error".
+const CHECK_CONTAINER = "FixForFlex sign-in check";
+const checkTabs = new Set(); // tabs of the container check: their FLEX pages must not count as your session
+let checkEndedAt = 0;
+// A message from the check's page (the offscreen frame, or the container tab), including the moments
+// just after it finished, while its page may still be talking.
+const fromCheck = (sender) => sender.tab
+  ? checkTabs.has(sender.tab.id)
+  : (pending && pending.kind === "validate") || Date.now() - checkEndedAt < 5000;
+
+async function removeCheckContainer(storeId) {
+  try {
+    for (const c of await chrome.cookies.getAll({ storeId })) {
+      const host = c.domain.replace(/^\./, "");
+      await chrome.cookies.remove({ storeId, name: c.name, url: `http${c.secure ? "s" : ""}://${host}${c.path}`,
+        ...(c.firstPartyDomain !== undefined ? { firstPartyDomain: c.firstPartyDomain } : {}),
+        ...(c.partitionKey ? { partitionKey: c.partitionKey } : {}) }).catch(() => {});
+    }
+  } catch (_) {}
+  try { await chrome.contextualIdentities.remove(storeId); } catch (_) {}
+}
+async function openCheckContainer() {
+  try {
+    // One left over from a check that was cut short (browser closed meanwhile): clear it out first.
+    for (const c of (await chrome.contextualIdentities.query({ name: CHECK_CONTAINER })) || []) await removeCheckContainer(c.cookieStoreId);
+    const c = await chrome.contextualIdentities.create({ name: CHECK_CONTAINER, color: "toolbar", icon: "fence" });
+    return c && c.cookieStoreId;
+  } catch (_) { return null; } // containers unavailable
+}
+
+async function validateSignIn(roll, pass) {
+  const inContainer = !chrome.offscreen && !!chrome.contextualIdentities && !!chrome.cookies;
+  if (!chrome.offscreen && !inContainer) return { result: "unsupported" };
+  if (pending) return { result: "busy" }; // a background sign-in is running right now
+  const { reported, setTab } = expectSignIn("validate", roll, pass, inContainer); // claims the offscreen document
+  const p = pending;
+  let win = null, store = null;
+  try {
+    // Already known to work: the roll number and password you last signed in to FLEX with.
+    const st = await chrome.storage.local.get(["mwRememberRoll", "mwRememberPass"]);
+    const norm = (r) => String(r || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (st.mwRememberPass && norm(st.mwRememberRoll) === norm(roll) && st.mwRememberPass === pass) return { result: "ok" };
+    if (inContainer) {
+      store = await openCheckContainer();
+      if (!store) return { result: "unsupported" };
+      // "?ffx=check" keeps the address off the home-page redirect (syncHomeRule).
+      win = await chrome.windows.create({ url: LOGIN_URL + "?ffx=check", type: "popup", state: "minimized", cookieStoreId: store });
+      win.tabs.forEach((t) => checkTabs.add(t.id));
+      setTab(win.tabs[0].id);
+    } else {
+      await closeOffscreen();
+      await allowFraming(true);
+      await chrome.offscreen.createDocument({
+        url: "offscreen/check.html",
+        reasons: ["IFRAME_SCRIPTING"],
+        justification: "Checks a FLEX roll number and password in an isolated frame before saving them.",
+      });
+    }
+    let timer;
+    const out = await Promise.race([reported, new Promise((r) => { timer = setTimeout(() => r("timeout"), 45000); })]);
+    clearTimeout(timer);
+    return { result: out, message: p.message || "" };
+  } catch (_) {
+    return { result: "error" };
+  } finally {
+    if (pending === p) pending = null;
+    checkEndedAt = Date.now();
+    if (inContainer) {
+      if (win) {
+        try { await chrome.windows.remove(win.id); } catch (_) {}
+        const ids = win.tabs.map((t) => t.id);
+        setTimeout(() => ids.forEach((id) => checkTabs.delete(id)), 5000);
+      }
+      if (store) await removeCheckContainer(store);
+    } else {
+      await closeOffscreen();
+      try { await allowFraming(false); } catch (_) {}
+    }
+  }
+}
+
+// Messages from content/autologin.js in the check frame. The first sign-in page gets the roll
+// number and password; if the sign-in page comes back after Sign In, FLEX turned them down.
+function validateMessage(p, msg, reply) {
+  if (msg.type === "autologin-ready") {
+    if (!p.served) { p.served = true; return reply({ roll: p.roll, pass: p.pass, check: true }); }
+    return reply({ checkDone: true }); // back on the sign-in page: autologin.js reports why
+  }
+  if (msg.type === "autologin-result") {
+    if (msg.result !== "submitted") { p.message = String(msg.message || "").slice(0, 200); p.resolve(msg.result); }
+    return reply(null);
+  }
+  if (msg.type === "autologin-landed" && p.served) {
+    // Left the sign-in page after Sign In. A Cloudflare page isn't an answer; keep waiting.
+    if (msg.state === "signed-in") p.resolve("ok");
+    else if (msg.state === "other") p.resolve("unclear");
+  }
+  reply(null);
+}
+
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!msg || sender.id !== chrome.runtime.id) return;
+  // offscreen/check.js: this browser can't make a credentialless frame, so nothing was loaded.
+  if (msg.type === "validate-frame") {
+    if (pending && pending.kind === "validate" && !msg.ok) pending.resolve("unsupported");
+    return;
+  }
+  if (msg.type === "autologin-landed") {
+    if (!pending || pending.kind !== "validate") return;
+    if (pending.tabId === null ? sender.tab : !(sender.tab && sender.tab.id === pending.tabId)) return;
+    if (senderOrigin(sender) !== "https://flexstudent.nu.edu.pk") return;
+    validateMessage(pending, msg, () => {});
+    return;
+  }
+  if (msg.type !== "validate-login" || !String(sender.url || "").startsWith(chrome.runtime.getURL("ui/popup.html"))) return; // the toolbar popup only
+  (async () => {
+    const roll = String(msg.roll || "").trim().toUpperCase();
+    const pass = String(msg.pass || "");
+    if (!roll || !pass) return reply({ result: "error" });
+    // "Save without checking" (offered only when the check couldn't run) skips the check.
+    const res = msg.force ? { result: "saved-unchecked" } : await validateSignIn(roll, pass);
+    // Saved here, not in the popup, so it still happens if the popup was closed meanwhile.
+    if (res.result === "ok" || msg.force) {
+      const set = { flexRoll: roll, flexPass: pass };
+      if (msg.watchEvery) set.watchEvery = Number(msg.watchEvery) || 30;
+      if (res.result === "ok") set.loginBlocked = false;
+      await chrome.storage.local.set(set);
+    }
+    reply(res);
+  })().catch(() => reply({ result: "error" }));
+  return true;
 });
 
 // Remembers how the last check went, for the popup.
@@ -382,8 +538,14 @@ async function check(manual = false) {
     if (!(await isEnabled())) return;
     const cfg = await settings();
     if (!manual && !cfg.watchEnabled) return;
-    let { ok, rows, semId } = await fetchRows();
+    let { ok, signedOut, rows, semId } = await fetchRows();
 
+    if (!ok && !signedOut) {
+      // FLEX answered, but with an error (5xx, Cloudflare page, network hiccup): not a sign-in problem.
+      await setStatus("server-error");
+      if (manual) notify("FixForFlex", "FLEX is having problems right now (not your password). Try again later.");
+      return;
+    }
     if (!ok) {
       // No sign-in saved in the popup: use the one kept by Remember me on FLEX's sign-in page.
       if (!cfg.flexRoll || !cfg.flexPass) {
@@ -401,10 +563,21 @@ async function check(manual = false) {
 
       const login = await autoLogin(cfg.flexRoll, cfg.flexPass, manual);
       if (login !== "ok") {
-        await chrome.storage.local.set({ loginBlocked: true });
-        await setStatus("login-failed");
-        if (login === "check-not-passed") notify("FixForFlex: sign-in failed", "FLEX's Cloudflare check didn't pass in the background. Press Check now in the FixForFlex popup to sign in.");
-        else notify("FixForFlex: sign-in failed", "Check your roll number and password in the FixForFlex popup, then press Check now.");
+        if (login === "rejected") {
+          // Only a clear "no" from FLEX counts as a wrong password and stops further tries.
+          await chrome.storage.local.set({ loginBlocked: true });
+          await setStatus("login-failed");
+          notify("FixForFlex: sign-in failed", "FLEX didn't accept your roll number and password. Fix them in the FixForFlex popup, then press Check now.");
+        } else if (login === "check-not-passed") {
+          await chrome.storage.local.set({ loginBlocked: true });
+          await setStatus("check-failed");
+          notify("FixForFlex: sign-in failed", "FLEX's Cloudflare check didn't pass in the background. Press Check now in the FixForFlex popup to sign in.");
+        } else {
+          // timeout / error / form-not-found / unsupported: FLEX or the network, not the password.
+          // Not blocked, so the next scheduled check simply tries again.
+          await setStatus("server-error");
+          notify("FixForFlex: couldn't reach FLEX sign-in", "FLEX didn't respond properly (this isn't a wrong password). Will try again at the next check.");
+        }
         return;
       }
       await chrome.storage.local.set({ loginBlocked: false });
@@ -523,6 +696,7 @@ async function keepAlive() {
 const pageTries = new Map(); // tabId -> time of last try
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg && msg.type === "flex-signed-in") {
+    if (fromCheck(sender)) return; // the sign-in check's own isolated session, not yours
     if (sender.tab) pageTries.delete(sender.tab.id);
     chrome.storage.local.set({ mwAlive: true, mwAliveAt: Date.now() }); // a signed-in FLEX page: keep this session going
     if (typeof msg.home === "string" && msg.home.startsWith("https://flexstudent.nu.edu.pk/")) {
@@ -631,13 +805,48 @@ function newer(a, b) { // true if version a > version b ("1.10" > "1.9", "1.1" >
 }
 
 // The badge on the toolbar icon. Chrome forgets it on restart, so it is set again from storage.
-async function syncBadge() {
+// Keep the survey dot visible until the popup saves a vote receipt. Then restore the usual
+// priority: "NEW" for a newer version, or a dot for unread release notes.
+let badgeSync = Promise.resolve();
+function syncBadge() {
+  badgeSync = badgeSync.then(async () => {
+    const { androidSurveyReceipt, enabled, update, whatsNew } = await chrome.storage.local.get([
+      "androidSurveyReceipt", "enabled", "update", "whatsNew",
+    ]);
+    const current = chrome.runtime.getManifest().version;
+    const on = enabled !== false;
+    const showSurvey = !androidSurveyReceipt;
+    const showUpdate = !!update && newer(update.version, current) && on;
+    const showNotes = on && !!whatsNew && whatsNew.version === current && !whatsNew.seen;
+    const text = showSurvey ? "•" : showUpdate ? "NEW" : showNotes ? "•" : "";
+    if (text) {
+      await chrome.action.setBadgeBackgroundColor({ color: showSurvey ? "#7951B7" : "#00ADEF" });
+      if (chrome.action.setBadgeTextColor) await chrome.action.setBadgeTextColor({ color: "#ffffff" });
+    }
+    await chrome.action.setBadgeText({ text });
+    await chrome.action.setTitle({
+      title: showSurvey ? "FixForFlex: vote on an Android app"
+        : showUpdate ? `FixForFlex: version ${update.version} is out`
+        : showNotes ? `FixForFlex: what's new in ${current}` : "FixForFlex",
+    });
+  }).catch(() => {});
+  return badgeSync;
+}
+
+// What's new: after an update to a version that has notes in ui/whatsnew.json, the popup shows
+// them once and the icon gets a dot until the popup is opened. Never on a fresh install, and not
+// when the version didn't change (reloading an unpacked copy also reports "update").
+async function noteWhatsNew(previousVersion) {
   try {
-    const { update } = await chrome.storage.local.get("update");
-    const show = !!update && newer(update.version, chrome.runtime.getManifest().version) && (await isEnabled());
-    await chrome.action.setBadgeText({ text: show ? "NEW" : "" });
-    if (show) await chrome.action.setBadgeBackgroundColor({ color: "#00ADEF" });
-    await chrome.action.setTitle({ title: show ? `FixForFlex: version ${update.version} is out` : "FixForFlex" });
+    const current = chrome.runtime.getManifest().version;
+    if (!previousVersion || !newer(current, previousVersion)) return;
+    const res = await fetch(chrome.runtime.getURL("ui/whatsnew.json"));
+    const notes = await res.json();
+    if (notes.version === current && Array.isArray(notes.notes) && notes.notes.length) {
+      await chrome.storage.local.set({ whatsNew: { version: current, seen: false } });
+    } else {
+      await chrome.storage.local.remove("whatsNew"); // no notes this time: don't keep an old version's
+    }
   } catch (_) {}
 }
 
@@ -686,8 +895,10 @@ async function setupAlarms() {
   }
 }
 
-chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+chrome.runtime.onInstalled.addListener(async ({ reason, previousVersion }) => {
+  syncBadge();
   if (reason === "update") {
+    await noteWhatsNew(previousVersion);
     // Copies from before the Settings page kept the sign-in in config.js and always watched.
     // Keep watching (every minute, as before).
     const st = await chrome.storage.local.get(["rows", "watchEnabled", "flexRoll"]);
@@ -696,11 +907,11 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
     }
   }
   chrome.storage.local.remove("stayAlive"); // the old "Stay signed in" switch; keep-alive always runs now
+  chrome.storage.local.remove("olderSemesters"); // saved list from the removed older-semesters feature
   await syncContentScripts();
   await setupAlarms();
   if ((await signedIn()) === true) await chrome.storage.local.set({ mwAlive: true, mwAliveAt: Date.now() });
   await checkForUpdate(true); // also clears the notice once this copy is the newest
-  syncBadge();
 });
 chrome.runtime.onStartup.addListener(() => { setupAlarms(); syncBadge(); setTimeout(keepAlive, 15e3); });
 chrome.alarms.onAlarm.addListener((a) => {
@@ -711,6 +922,7 @@ chrome.alarms.onAlarm.addListener((a) => {
 // Popup changed the schedule: start over with the new one.
 chrome.storage.onChanged.addListener((ch, area) => {
   if (area !== "local") return;
+  if (ch.enabled || ch.update || ch.whatsNew || ch.androidSurveyReceipt) syncBadge();
   if (ch.enabled) {
     (async () => {
       await syncContentScripts();
@@ -718,12 +930,10 @@ chrome.storage.onChanged.addListener((ch, area) => {
       await syncHomeRule();
       if (!(await isEnabled())) { pending = null; await closeOffscreen(); }
       else checkForUpdate();
-      syncBadge();
       await reloadFlexTabs();
     })();
     return;
   }
-  if (ch.update) syncBadge();
   if (ch.mwAlive || ch.mwHomeUrl) syncHomeRule();
   if (ch.watchEnabled || ch.watchEvery || ch.flexRoll) {
     setupAlarms();
@@ -736,4 +946,45 @@ chrome.storage.onChanged.addListener((ch, area) => {
 // From the popup.
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   if (msg && msg.type === "check-now") { check(true).then(() => reply({ done: true })); return true; }
+});
+// ---- GPA Planner: the Transcript, read through a real page visit ----
+// FLEX answers background requests for /Student/Transcript with a redirect to /Login (following it ends your
+// session) and serves the page only to real visits. So whenever a FLEX page loads and there's no saved
+// Transcript (or the Marks page finds it lacks this semester), the Transcript is opened in a background tab
+// next to it; transcript.js saves it there and the tab closes. With a saved copy nothing happens.
+// A tab that lands on the sign-in page closes at once; at most one try every 2 minutes.
+const TRANSCRIPT_URL = "https://flexstudent.nu.edu.pk/Student/Transcript";
+const TRANSCRIPT_GAP_MS = 2 * 60e3, TRANSCRIPT_WAIT_MS = 90e3;
+const transcriptTabId = async () => ((await chrome.storage.session.get("ffxTranscriptTab")).ffxTranscriptTab ?? null);
+const closeTranscriptTab = async (id) => {
+  if (id !== (await transcriptTabId())) return;
+  await chrome.storage.session.remove("ffxTranscriptTab");
+  chrome.tabs.remove(id).catch(() => {});
+};
+async function openTranscriptTab(from) {
+  const open = await transcriptTabId();
+  if (open !== null && (await chrome.tabs.get(open).catch(() => null))) return { ok: false, why: "already open" };
+  const { ffxTranscriptTabAt = 0 } = await chrome.storage.local.get("ffxTranscriptTabAt");
+  if (Date.now() - ffxTranscriptTabAt < TRANSCRIPT_GAP_MS) return { ok: false, why: "tried less than 2 minutes ago" };
+  await chrome.storage.local.set({ ffxTranscriptTabAt: Date.now() });
+  const t = await chrome.tabs.create({ url: TRANSCRIPT_URL, active: false, ...(from ? { windowId: from.windowId, index: from.index + 1 } : {}) });
+  await chrome.storage.session.set({ ffxTranscriptTab: t.id });
+  setTimeout(() => closeTranscriptTab(t.id), TRANSCRIPT_WAIT_MS);
+  return { ok: true };
+}
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg && msg.type === "ffx-transcript-saved" && sender.tab) { setTimeout(() => closeTranscriptTab(sender.tab.id), 300); return; }
+  if (!msg || msg.type !== "ffx-open-transcript") return;
+  openTranscriptTab(sender.tab).then(reply, (e) => reply({ ok: false, why: String(e && e.message || e) }));
+  return true;
+});
+chrome.tabs.onUpdated.addListener(async (id, info, tab) => {
+  if (info.url && /\/Login/i.test(info.url)) { closeTranscriptTab(id); return; }
+  // Any FLEX page (signed in) finished loading: save the Transcript if there's no copy yet.
+  if (info.status !== "complete" || !tab || !/^https:\/\/flexstudent\.nu\.edu\.pk\/(?!Login)/i.test(tab.url || "")) return;
+  if (checkTabs.has(id)) return; // the sign-in check's container tab
+  if (/\/Student\/Transcript/i.test(tab.url) || id === (await transcriptTabId())) return;
+  const { ffxTranscript } = await chrome.storage.local.get("ffxTranscript");
+  if (ffxTranscript && ffxTranscript.sems && ffxTranscript.sems.length) return;
+  openTranscriptTab(tab).catch(() => {});
 });

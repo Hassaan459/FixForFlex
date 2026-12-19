@@ -1,0 +1,76 @@
+/* FixForFlex: PLO Report page, in the shared theme.
+   Only loaded on /Student/StudentPloRpt. Keeps FLEX's own table layout; plo.js strips FLEX's inline
+   borders and colours and tags cells by role. The table sits in one outlined box with the shared
+   strong shadow, thin even gridlines, quiet heads and a tinted totals footer, like the other pages. */
+
+html.mw-theme #GridHtmlp { background: transparent !important; }
+
+/* The table as one box */
+html.mw-theme #GridHtmlp .mw-plo-t {
+  display: table !important; width: 100% !important; margin: 0 !important; table-layout: auto;
+  border: 1px solid var(--rule-2) !important; border-collapse: collapse !important; background: var(--paper) !important;
+  box-shadow: 0 2px 4px rgba(15,25,45,.08), 0 10px 24px -8px rgba(15,25,45,.22) !important;
+  font-variant-numeric: tabular-nums;
+}
+html.mw-theme.mw-dark #GridHtmlp .mw-plo-t { box-shadow: 0 2px 4px rgba(0,0,0,.4), 0 10px 24px -8px rgba(0,0,0,.6) !important; }
+
+/* Every cell: thin even gridlines, readable size */
+html.mw-theme #GridHtmlp .mw-plo-t th, html.mw-theme #GridHtmlp .mw-plo-t td {
+  border: 1px solid var(--rule) !important; background: transparent !important; color: var(--ink) !important;
+  padding: 7px 8px !important; font-size: 13px !important; line-height: 1.3; text-align: center !important; vertical-align: middle !important;
+}
+
+/* Title row: "CLO/PLO Attainment" as the box heading */
+html.mw-theme #GridHtmlp .mw-plo-t tr.mw-plo-title th {
+  text-align: left !important; padding: 14px 16px !important; background: var(--paper) !important;
+  border: 0 !important; border-bottom: 1px solid var(--rule-2) !important;
+  font: 700 16px/1.25 var(--sans) !important; text-transform: none !important; letter-spacing: 0 !important; color: var(--ink) !important;
+}
+
+/* Column heads */
+html.mw-theme #GridHtmlp .mw-plo-t thead tr:not(.mw-plo-title) th {
+  background: var(--tint) !important; color: var(--ink-2) !important; white-space: nowrap;
+  font: 700 11px/1.3 var(--sans) !important; text-transform: uppercase; letter-spacing: .04em; padding: 9px 8px !important;
+}
+html.mw-theme #GridHtmlp .mw-plo-t thead tr:last-child th { border-bottom-color: var(--rule-2) !important; }
+
+/* Semester: name at the top of its block */
+html.mw-theme #GridHtmlp .mw-plo-t td.mw-plo-sem {
+  vertical-align: top !important; text-align: left !important; padding: 12px 14px !important; white-space: nowrap;
+  font: 700 14px/1.3 var(--sans) !important; color: var(--ink) !important; border-top: 1px solid var(--rule-2) !important;
+}
+
+/* Course: code and name at the top of their block */
+html.mw-theme #GridHtmlp .mw-plo-t td.mw-plo-code, html.mw-theme #GridHtmlp .mw-plo-t td.mw-plo-name {
+  vertical-align: top !important; text-align: left !important; padding: 10px 12px !important; border-top: 1px solid var(--rule-2) !important;
+}
+html.mw-theme #GridHtmlp .mw-plo-t td.mw-plo-code { font: 600 12.5px/1.3 var(--mono) !important; color: var(--ink-3) !important; white-space: nowrap; }
+html.mw-theme #GridHtmlp .mw-plo-t td.mw-plo-name { font: 600 13.5px/1.35 var(--sans) !important; color: var(--ink) !important; min-width: 200px; }
+html.mw-theme #GridHtmlp .mw-plo-t tr.mw-plo-first > * { border-top: 1px solid var(--rule-2) !important; }
+
+/* Outcome rows */
+html.mw-theme #GridHtmlp .mw-plo-t td.mw-plo-lbl { font: 600 12.5px/1.3 var(--sans) !important; color: var(--ink-2) !important; white-space: nowrap; }
+html.mw-theme #GridHtmlp .mw-plo-t tr.mw-plo-lab td.mw-plo-lbl { font-style: italic !important; }
+html.mw-theme #GridHtmlp .mw-plo-t td.mw-plo-has { font-weight: 700 !important; }
+html.mw-theme #GridHtmlp .mw-plo-t tbody tr:not(.mw-plo-total):hover td:not(.mw-plo-sem):not(.mw-plo-code):not(.mw-plo-name) { background: var(--tint) !important; }
+
+/* Totals: a tinted footer instead of FLEX's bright blue */
+html.mw-theme #GridHtmlp .mw-plo-t tr.mw-plo-total td {
+  background: var(--tint) !important; font-weight: 700 !important; color: var(--ink) !important; border-top: 1px solid var(--rule-2) !important;
+}
+html.mw-theme #GridHtmlp .mw-plo-t tr.mw-plo-total td.mw-plo-lbl { text-align: right !important; padding-right: 14px !important; font-size: 13px !important; color: var(--ink) !important; font-style: normal !important; }
+
+/* Narrow windows: the box scrolls sideways instead of squashing the PLO columns */
+@media (max-width: 1100px) { html.mw-theme #GridHtmlp { overflow-x: auto; } }
+
+@media print { html.mw-theme #GridHtmlp .mw-plo-t { box-shadow: none !important; } }
+
+/* Accent, used as on the other pages: the heading underline (like the active tab), semester names,
+   and the recorded values. Light mode uses the deeper sky blue from Grade Report so text stays readable. */
+html.mw-theme { --plo-accent: #0077a8; }
+html.mw-theme.mw-dark { --plo-accent: var(--accent); }
+html.mw-theme #GridHtmlp .mw-plo-t tr.mw-plo-title th { border-bottom: 2px solid var(--accent) !important; }
+html.mw-theme #GridHtmlp .mw-plo-t td.mw-plo-sem { color: var(--plo-accent) !important; }
+html.mw-theme #GridHtmlp .mw-plo-t td.mw-plo-has { color: var(--plo-accent) !important; }
+html.mw-theme #GridHtmlp .mw-plo-t tr.mw-plo-total td:not(.mw-plo-lbl) { color: var(--plo-accent) !important; }
+html.mw-theme #GridHtmlp .mw-plo-t tr.mw-plo-total td.mw-plo-lbl { box-shadow: inset 3px 0 0 var(--accent); }
